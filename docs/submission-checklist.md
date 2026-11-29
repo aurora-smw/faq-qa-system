@@ -1,0 +1,128 @@
+# FAQ 问答系统提交材料清单
+
+## 一、仓库链接
+
+请将以下目录上传到 GitHub / Gitee / 课程平台代码仓库：
+
+```text
+C:\Users\SMW\faq-qa-system-fixed
+```
+
+上传后在此处填写仓库链接：
+
+```text
+仓库链接：<请粘贴你的 GitHub/Gitee/课程平台仓库地址>
+```
+
+## 二、建议提交的核心文件
+
+```text
+faq-qa-system-fixed/
+├─ app.py
+├─ web_demo.py
+├─ evaluate.py
+├─ requirements.txt
+├─ README.md
+├─ data/
+│  └─ faq_knowledge_base.csv
+├─ src/
+│  ├─ data_utils.py
+│  ├─ retriever.py
+│  └─ __init__.py
+├─ docs/
+│  ├─ final-project-report.md
+│  ├─ demo-flow.md
+│  ├─ submission-video-script.md
+│  └─ submission-checklist.md
+└─ FAQ-defense-final-submission.pptx
+```
+
+## 三、PPT 文件
+
+最终提交版 PPT：
+
+```text
+C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
+```
+
+PPT 内容包括：
+
+- 项目背景与目标
+- 数据集建设：80 / 316 / 236
+- 轻量检索技术路线
+- 系统架构
+- App 式 Web Demo 交互
+- Top-3 候选解释
+- 验证结果
+- 创新点与总结
+
+## 四、1–2 分钟演示视频
+
+演示视频建议按照以下脚本录制：
+
+```text
+docs/submission-video-script.md
+```
+
+视频建议命名：
+
+```text
+FAQ-demo-video-1min.mp4
+```
+
+## 五、运行方式
+
+进入项目目录：
+
+```powershell
+cd C:\Users\SMW\faq-qa-system-fixed
+```
+
+安装依赖：
+
+```powershell
+py -3 -m pip install -r requirements.txt
+```
+
+启动网页：
+
+```powershell
+py -3 web_demo.py
+```
+
+浏览器访问：
+
+```text
+http://127.0.0.1:7860/
+```
+
+## 六、当前验证结果
+
+数据统计：
+
+```text
+faq_count: 80
+expanded_question_count: 316
+alias_count: 236
+eval_sample_count: 316
+```
+
+Web Demo：
+
+```text
+首页可访问：HTTP 200
+API 可访问：OK=True
+Top-3 候选返回：3 条
+```
+
+## 七、提交前检查
+
+- [ ] 仓库可以打开
+- [ ] README 已更新
+- [ ] `data/faq_knowledge_base.csv` 已提交
+- [ ] `web_demo.py` 已提交
+- [ ] `src/` 源码已提交
+- [ ] `docs/` 文档已提交
+- [ ] `FAQ-defense-final-submission.pptx` 已提交
+- [ ] 1–2 分钟演示视频已上传
+- [ ] 提交页面填写仓库链接、PPT 和视频

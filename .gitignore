@@ -1,0 +1,13 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.venv/
+venv/
+FAQ-submission-package.zip
+FAQ-defense-presentation-10-slides.pptx
+py-write-test.txt
+write-test.txt
+write_probe.txt
+temp-copy-target.bin
