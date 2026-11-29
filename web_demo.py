@@ -313,14 +313,13 @@ def render_page() -> str:
       <body>
         <div class="app-shell">
           <header class="app-topbar">
-            <div class="brand"><div class="logo">FAQ</div><span>校园智能问答 App</span></div>
+            <div class="brand"><div class="logo">FAQ</div><span>校园智能问答</span></div>
             <div class="top-actions"><span>80条FAQ</span><span>316个检索样本</span><span>Top-3可解释</span></div>
           </header>
 
           <main class="app-layout">
             <aside class="sidebar">
               <h2 class="side-title">主题分类</h2>
-              <p class="side-desc">像正常 App 一样，先选主题，再点常见问题，也可以直接搜索。</p>
               <div class="stats">
                 <div class="stat"><strong>80</strong><span>标准FAQ</span></div>
                 <div class="stat"><strong>316</strong><span>检索样本</span></div>
@@ -513,7 +512,7 @@ def ask(question: str = "") -> HTMLResponse:
     return HTMLResponse(
         f"""
         <html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/?q={quote(question)}"></head>
-        <body><p>正在打开 App 式问答页面：{safe_question}</p></body></html>
+        <body><p>正在打开问答页面：{safe_question}</p></body></html>
         """
     )
 
