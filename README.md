@@ -15,6 +15,14 @@
 - 基于 FastAPI 的三栏玻璃拟态 Web Demo
 - 大作业实施建议、报告材料与答辩 PPT 文案
 
+## 在线访问
+
+- GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
+- Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
+- 在线演示（临时 Cloudflare 隧道）：<https://bookmark-dairy-make-rocky.trycloudflare.com>
+
+> 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
+
 ## 2. 项目结构
 
 ```text
@@ -92,6 +100,7 @@ http://127.0.0.1:7860/
 ### 页面预览
 
 ![FAQ Web Demo](docs/ui-preview.png)
+
 ### 最新页面交互说明
 
 - 页面采用“左侧知识主题 + 中间问答区 + 右侧可解释检索区”的三栏 App 布局，带浅蓝灰渐变与玻璃拟态效果。
