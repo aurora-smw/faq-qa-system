@@ -139,7 +139,7 @@
     if (confidenceCard) {
       confidenceCard.classList.add("is-empty");
       confidenceCard.innerHTML = `
-        <div class="confidence-empty-icon">◎</div>
+        <div class="confidence-empty-icon">⌕</div>
         <strong>等待提问</strong>
         <p>提交问题后，这里展示最高相似度<br>与可解释的 Top-3 候选</p>
       `;
@@ -149,6 +149,21 @@
         <div class="candidate-empty">
           <strong>Top-3 候选问题</strong>
           候选问题与匹配结果分开显示，<br>点击候选可填入提问框继续追问
+        </div>
+        <div class="inspector-flow">
+          <div class="flow-head">LOCAL RETRIEVAL</div>
+          <div class="flow-step">
+            <span>01</span>
+            <div><strong>问题表示</strong><small>字符 + 双字片段向量</small></div>
+          </div>
+          <div class="flow-step">
+            <span>02</span>
+            <div><strong>相似度排序</strong><small>余弦相似度取 Top-3</small></div>
+          </div>
+          <div class="flow-step">
+            <span>03</span>
+            <div><strong>置信度判断</strong><small>低于 0.45 时提示换一种问法</small></div>
+          </div>
         </div>
       `;
     }
