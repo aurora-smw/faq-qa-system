@@ -1,3 +1,4 @@
+import json
 from html import escape
 from pathlib import Path
 from typing import List
@@ -11,11 +12,16 @@ from src.retriever import FAQRetriever
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "faq_knowledge_base.csv"
+WEB_DIR = BASE_DIR / "web_static"
 
 _df = load_faq(DATA_PATH)
 _items = expand_questions(_df)
 _retriever = FAQRetriever()
 _retriever.build_index(_items)
+
+FAQ_COUNT = len(_df)
+SAMPLE_COUNT = len(_items)
+ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 
 TOPIC_GROUPS = [
     {
@@ -62,9 +68,14 @@ TOPIC_GROUPS = [
     },
 ]
 
-EXAMPLE_QUESTIONS = [topic["questions"][0] for topic in TOPIC_GROUPS]
-
 app = FastAPI(title="FAQ 智能问答系统")
+
+
+def read_asset(name: str) -> str:
+    path = WEB_DIR / name
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8")
 
 
 def confidence_label(score: float) -> str:
@@ -115,53 +126,59 @@ def ask_payload(question: str) -> dict:
 
 
 def render_topic_tabs() -> str:
-    tabs = []
+    tabs: List[str] = []
     for idx, topic in enumerate(TOPIC_GROUPS):
         active = " active" if idx == 0 else ""
+        pressed = "true" if idx == 0 else "false"
         tabs.append(
-            f'<button class="topic-tab{active}" data-topic="{escape(topic["key"])}">'
-            f'<span>{escape(topic["icon"])}</span><strong>{escape(topic["title"])}</strong></button>'
+            f'<button class="topic-item{active}" type="button" data-topic="{escape(topic["key"])}" aria-pressed="{pressed}">'
+            f'<span class="topic-icon">{escape(topic["icon"])}</span>'
+            f'<span class="topic-copy"><strong>{escape(topic["title"])}</strong><small>{escape(topic["desc"])}</small></span>'
+            f'<span class="topic-count">{len(topic["questions"])}</span>'
+            "</button>"
         )
     return "".join(tabs)
 
 
-def render_topic_panels() -> str:
-    panels = []
-    for idx, topic in enumerate(TOPIC_GROUPS):
-        active = " active" if idx == 0 else ""
-        chips = "".join(
-            f'<button class="question-chip" data-question="{escape(question)}">{escape(question)}</button>'
-            for question in topic["questions"]
+def render_suggestions() -> str:
+    topic = TOPIC_GROUPS[0]
+    cards: List[str] = []
+    for idx, question in enumerate(topic["questions"][:4], start=1):
+        cards.append(
+            f'<button class="suggestion-card" type="button" data-question="{escape(question)}">'
+            f'<span class="suggestion-icon">{escape(topic["icon"])}</span>'
+            f'<span class="suggestion-copy"><strong>{escape(question)}</strong>'
+            f'<small>{escape(topic["title"])} · 示例 {idx:02d}</small></span>'
+            '<span class="suggestion-arrow">→</span>'
+            "</button>"
         )
-        panels.append(
-            f"""
-            <section class="topic-panel{active}" data-panel="{escape(topic['key'])}">
-              <div class="panel-head">
-                <div class="panel-icon">{escape(topic['icon'])}</div>
-                <div>
-                  <h3>{escape(topic['title'])}</h3>
-                  <p>{escape(topic['desc'])}</p>
-                </div>
-              </div>
-              <div class="question-chips">{chips}</div>
-            </section>
-            """
-        )
-    return "".join(panels)
+    return "".join(cards)
 
 
-def render_mobile_quick_questions() -> str:
-    return "".join(
-        f'<button class="quick-btn" data-question="{escape(question)}">{escape(question)}</button>'
-        for question in EXAMPLE_QUESTIONS
-    )
+def render_quick_mini() -> str:
+    picks = [
+        TOPIC_GROUPS[0]["questions"][0],
+        TOPIC_GROUPS[3]["questions"][0],
+    ]
+    items: List[str] = []
+    for idx, question in enumerate(picks, start=1):
+        items.append(
+            f'<button class="mini-question" type="button" data-question="{escape(question)}">'
+            f'<span class="mini-index">{idx:02d}</span>'
+            f'<span>{escape(question)}</span>'
+            '<span class="mini-arrow">→</span>'
+            "</button>"
+        )
+    return "".join(items)
 
 
 def render_page() -> str:
     topic_tabs = render_topic_tabs()
-    topic_panels = render_topic_panels()
-    quick_questions = render_mobile_quick_questions()
-    initial_question = quote(EXAMPLE_QUESTIONS[0])
+    suggestions = render_suggestions()
+    quick_mini = render_quick_mini()
+    topic_json = json.dumps(TOPIC_GROUPS, ensure_ascii=False)
+    page_css = read_asset("app.css")
+    page_js = read_asset("app.js")
 
     return f"""
     <!doctype html>
@@ -169,328 +186,105 @@ def render_page() -> str:
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>FAQ 智能问答系统</title>
-        <style>
-          :root {{
-            --bg: #eef5ff;
-            --panel: rgba(255,255,255,.82);
-            --card: #ffffff;
-            --text: #111827;
-            --muted: #64748b;
-            --primary: #2563eb;
-            --primary2: #06b6d4;
-            --border: #dbeafe;
-            --green: #16a34a;
-            --orange: #f97316;
-            --red: #ef4444;
-            --shadow: 0 24px 70px rgba(37,99,235,.14);
-          }}
-          * {{ box-sizing:border-box; }}
-          body {{
-            margin:0;
-            min-height:100vh;
-            font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;
-            color:var(--text);
-            background:
-              radial-gradient(circle at 8% 8%, rgba(37,99,235,.22), transparent 28%),
-              radial-gradient(circle at 88% 12%, rgba(6,182,212,.18), transparent 30%),
-              linear-gradient(180deg,#eff6ff 0%,#f8fafc 62%,#fff 100%);
-          }}
-          button,input {{ font-family:inherit; }}
-          .app-shell {{ max-width:1220px; margin:0 auto; padding:22px; }}
-          .app-topbar {{ display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px; }}
-          .brand {{ display:flex; align-items:center; gap:12px; font-weight:900; }}
-          .logo {{ width:44px; height:44px; border-radius:16px; display:grid; place-items:center; color:#fff; background:linear-gradient(135deg,var(--primary),var(--primary2)); box-shadow:0 14px 32px rgba(37,99,235,.26); }}
-          .top-actions {{ display:flex; gap:10px; color:var(--muted); font-size:13px; }}
-          .top-actions span {{ padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:rgba(255,255,255,.72); }}
-          .app-layout {{ display:grid; grid-template-columns:330px 1fr; gap:20px; align-items:start; }}
-          .sidebar,.chat-area {{ background:var(--panel); border:1px solid rgba(191,219,254,.9); border-radius:30px; box-shadow:var(--shadow); backdrop-filter:blur(16px); }}
-          .sidebar {{ padding:20px; position:sticky; top:18px; }}
-          .side-title {{ margin:0 0 8px; font-size:22px; }}
-          .side-desc {{ margin:0 0 16px; color:var(--muted); line-height:1.7; font-size:14px; }}
-          .stats {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }}
-          .stat {{ background:#fff; border:1px solid var(--border); border-radius:18px; padding:14px; }}
-          .stat strong {{ display:block; color:#1d4ed8; font-size:24px; }}
-          .stat span {{ color:var(--muted); font-size:12px; }}
-          .topic-tabs {{ display:grid; gap:10px; }}
-          .topic-tab {{ width:100%; border:1px solid var(--border); background:#fff; border-radius:18px; padding:12px; display:flex; align-items:center; gap:10px; cursor:pointer; text-align:left; color:var(--text); transition:.18s ease; }}
-          .topic-tab span {{ width:34px; height:34px; border-radius:12px; background:#eff6ff; display:grid; place-items:center; }}
-          .topic-tab.active,.topic-tab:hover {{ border-color:#93c5fd; transform:translateY(-1px); box-shadow:0 12px 26px rgba(37,99,235,.10); }}
-          .chat-area {{ min-height:720px; overflow:hidden; }}
-          .hero {{ padding:30px 30px 22px; border-bottom:1px solid var(--border); background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(239,246,255,.72)); }}
-          .eyebrow {{ display:inline-flex; padding:7px 11px; border-radius:999px; color:#1d4ed8; background:#dbeafe; font-size:13px; font-weight:800; }}
-          h1 {{ margin:14px 0 10px; font-size:36px; line-height:1.15; letter-spacing:-.035em; }}
-          .hero p {{ margin:0; color:var(--muted); line-height:1.8; }}
-          .search-card {{ margin-top:20px; padding:10px; border:1px solid #bfdbfe; border-radius:22px; background:#fff; display:flex; gap:10px; }}
-          .search-card input {{ flex:1; min-width:0; border:none; outline:none; padding:14px 12px; font-size:16px; }}
-          .search-card button {{ border:none; border-radius:16px; color:#fff; font-weight:900; padding:0 22px; cursor:pointer; background:linear-gradient(135deg,var(--primary),#1d4ed8); box-shadow:0 12px 26px rgba(37,99,235,.22); }}
-          .content-grid {{ display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:20px; }}
-          .panel-card {{ background:#fff; border:1px solid var(--border); border-radius:24px; padding:20px; box-shadow:0 16px 38px rgba(15,23,42,.05); }}
-          .panel-card h2 {{ margin:0 0 14px; font-size:21px; }}
-          .panel-title-row {{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }}
-          .panel-title-row h2 {{ margin:0; }}
-          .clear-chat-btn {{ border:1px solid #fecaca; background:#fff1f2; color:#be123c; border-radius:999px; padding:7px 11px; font-size:13px; font-weight:800; cursor:pointer; transition:.18s ease; }}
-          .clear-chat-btn:hover {{ background:#ffe4e6; transform:translateY(-1px); }}
-          .typing-answer::after {{ content:'▌'; color:#2563eb; animation:blink 1s steps(2,start) infinite; }}
-          .typing-answer.done::after {{ content:''; }}
-          @keyframes blink {{ 0%,45% {{ opacity:1; }} 46%,100% {{ opacity:0; }} }}
-          .topic-panel {{ display:none; }}
-          .topic-panel.active {{ display:block; }}
-          .panel-head {{ display:flex; gap:12px; align-items:center; margin-bottom:16px; }}
-          .panel-icon {{ width:52px; height:52px; border-radius:18px; display:grid; place-items:center; background:#eff6ff; font-size:25px; }}
-          .panel-head h3 {{ margin:0 0 4px; }}
-          .panel-head p {{ margin:0; color:var(--muted); font-size:14px; }}
-          .question-chips,.quick-list {{ display:flex; flex-wrap:wrap; gap:10px; }}
-          .question-chip,.quick-btn {{ border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8; border-radius:999px; padding:10px 13px; cursor:pointer; transition:.18s ease; }}
-          .question-chip:hover,.quick-btn:hover {{ background:#dbeafe; transform:translateY(-1px); }}
-          .chat-window {{ display:flex; flex-direction:column; gap:14px; min-height:330px; }}
-          .bubble {{ max-width:92%; padding:15px 17px; border-radius:20px; line-height:1.8; }}
-          .bubble.user {{ align-self:flex-end; color:#fff; background:linear-gradient(135deg,var(--primary),var(--primary2)); border-bottom-right-radius:6px; }}
-          .bubble.bot {{ align-self:flex-start; background:#f8fafc; border:1px solid #e2e8f0; border-bottom-left-radius:6px; }}
-          .bot-title {{ font-weight:900; color:#1d4ed8; margin-bottom:8px; }}
-          .meta-row {{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }}
-          .pill {{ display:inline-flex; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:800; }}
-          .pill.good,.candidate-score.good {{ color:#15803d; background:#dcfce7; }}
-          .pill.mid,.candidate-score.mid {{ color:#c2410c; background:#ffedd5; }}
-          .pill.low,.candidate-score.low {{ color:#b91c1c; background:#fee2e2; }}
-          .score-bar {{ height:9px; border-radius:999px; background:#e2e8f0; overflow:hidden; margin:10px 0 12px; }}
-          .score-bar div {{ height:100%; background:linear-gradient(90deg,var(--primary),var(--primary2)); }}
-          .answer {{ background:#ecfdf5; border:1px solid #bbf7d0; border-radius:16px; padding:13px; }}
-          .candidate-list {{ display:grid; gap:10px; }}
-          .candidate-row {{ display:grid; grid-template-columns:34px 1fr auto; align-items:center; gap:10px; padding:12px; border:1px solid #e2e8f0; border-radius:16px; background:#fff; }}
-          .rank {{ width:30px; height:30px; display:grid; place-items:center; border-radius:10px; background:#dbeafe; color:#1d4ed8; font-weight:900; }}
-          .candidate-main strong {{ display:block; margin-bottom:3px; }}
-          .candidate-main span {{ color:var(--muted); font-size:12px; }}
-          .candidate-score {{ padding:7px 9px; border-radius:999px; font-size:12px; font-weight:900; }}
-          .quick-section {{ padding:0 20px 22px; }}
-          .quick-section .panel-card {{ min-height:0; }}
-          .loading {{ color:var(--muted); }}
-          /* permanent-layout-optimization */
-          body {{ background:linear-gradient(135deg,#eef6ff 0%,#f8fbff 45%,#ffffff 100%) !important; }}
-          .app-shell {{ max-width:1380px !important; padding:18px !important; }}
-          .app-topbar {{ position:sticky; top:0; z-index:20; padding:12px 14px; border:1px solid #dbeafe; border-radius:22px; background:rgba(255,255,255,.86); backdrop-filter:blur(16px); box-shadow:0 16px 38px rgba(37,99,235,.10); }}
-          .app-layout {{ grid-template-columns:300px minmax(0,1fr) !important; gap:18px !important; }}
-          .sidebar,.chat-area {{ border-radius:26px !important; }}
-          .sidebar {{ padding:18px !important; max-height:calc(100vh - 105px); overflow:auto; }}
-          .topic-tab {{ border-radius:16px !important; padding:13px 14px !important; }}
-          .topic-tab strong {{ font-size:15px; }}
-          .chat-area {{ min-height:calc(100vh - 105px) !important; }}
-          .hero {{ padding:24px 26px 18px !important; }}
-          .hero h1 {{ font-size:32px !important; margin:10px 0 8px !important; }}
-          .search-card {{ margin-top:16px !important; border-radius:18px !important; box-shadow:0 14px 36px rgba(37,99,235,.10); }}
-          .content-grid {{ grid-template-columns:minmax(360px,.9fr) minmax(420px,1.1fr) !important; gap:16px !important; padding:16px !important; }}
-          .panel-card {{ border-radius:20px !important; padding:18px !important; }}
-          .question-chips,.quick-list {{ gap:8px !important; }}
-          .question-chip,.quick-btn {{ padding:9px 12px !important; background:#f8fbff !important; }}
-          .chat-window {{ min-height:410px !important; max-height:560px; overflow:auto; padding-right:4px; }}
-          .chat-window.empty-chat {{ min-height:0 !important; }}
-          .bubble {{ max-width:96% !important; }}
-          .candidate-row {{ grid-template-columns:30px 1fr auto !important; padding:10px !important; }}
-          .candidate-section {{ padding:0 16px 18px !important; }}
-          .standalone-candidates {{ border-color:#bfdbfe !important; background:linear-gradient(180deg,#ffffff,#f8fbff); }}
-          .candidate-head {{ display:flex; justify-content:space-between; gap:14px; align-items:flex-start; margin-bottom:14px; }}
-          .candidate-head h2 {{ margin:0 0 6px; }}
-          .candidate-head p {{ margin:0; color:var(--muted); font-size:14px; line-height:1.6; }}
-          .candidate-badge {{ flex:0 0 auto; color:#1d4ed8; background:#dbeafe; border-radius:999px; padding:7px 10px; font-size:12px; font-weight:900; }}
-          .candidate-placeholder {{ min-height:0; padding:0; }}
-          .quick-section {{ padding:0 16px 18px !important; }}
-          .quick-section .panel-card {{ background:linear-gradient(180deg,#fff,#f8fbff); }}
-          @media (max-width:980px) {{
-            .app-layout {{ grid-template-columns:1fr; }}
-            .sidebar {{ position:static; }}
-            .content-grid {{ grid-template-columns:1fr; }}
-          }}
-          @media (max-width:620px) {{
-            .app-shell {{ padding:12px; }}
-            .top-actions {{ display:none; }}
-            h1 {{ font-size:29px; }}
-            .search-card {{ flex-direction:column; }}
-            .search-card button {{ padding:13px; }}
-            .chat-area {{ min-height:auto; }}
-          }}
-        </style>
+        <meta name="theme-color" content="#667eea" />
+        <title>校园 FAQ 智能助理</title>
+        <style>{page_css}</style>
       </head>
       <body>
         <div class="app-shell">
-          <header class="app-topbar">
-            <div class="brand"><div class="logo">FAQ</div><span>校园智能问答</span></div>
-            <div class="top-actions"><span>80条FAQ</span><span>316个检索样本</span><span>Top-3可解释</span></div>
-          </header>
-
-          <main class="app-layout">
-            <aside class="sidebar">
-              <h2 class="side-title">主题分类</h2>
-              <div class="stats">
-                <div class="stat"><strong>80</strong><span>标准FAQ</span></div>
-                <div class="stat"><strong>316</strong><span>检索样本</span></div>
-                <div class="stat"><strong>236</strong><span>别名问法</span></div>
-                <div class="stat"><strong>Top-3</strong><span>候选解释</span></div>
+          <aside class="sidebar glass" aria-label="知识主题">
+            <div class="brand">
+              <div class="brand-logo">✦</div>
+              <div class="brand-copy">
+                <strong>FAQ 智答</strong>
+                <small>Campus Knowledge Assistant</small>
               </div>
-              <div class="topic-tabs">{topic_tabs}</div>
-            </aside>
+            </div>
 
-            <section class="chat-area">
-              <div class="hero">
-                <span class="eyebrow">⚡ FastAPI 轻量版 Demo</span>
-                <h1>校园 FAQ，一屏完成搜索与问答。</h1>
-                <p>左侧切换主题，右侧查看问题与答案；搜索、候选解释和置信度集中展示。</p>
-                <form id="askForm" class="search-card">
-                  <input id="questionInput" value="" placeholder="例如：成绩在哪里看？" autocomplete="off" />
-                  <button type="submit">提问</button>
-                </form>
+            <button id="newChatBtn" class="new-chat-btn" type="button">
+              <span class="new-chat-plus">＋</span>新建对话
+            </button>
+
+            <div class="side-section-label"><span>知识主题</span><span>6 类</span></div>
+            <nav id="topicTabs" class="topic-list" aria-label="FAQ 主题分类">{topic_tabs}</nav>
+
+            <div class="side-section-label quick-label"><span>热门问题</span><span>快速开始</span></div>
+            <div id="quickMini" class="mini-questions">{quick_mini}</div>
+
+            <div class="sidebar-footer">
+              <div class="kb-card">
+                <div class="kb-card-head"><span class="status-dot"></span>本地知识库已就绪</div>
+                <div class="kb-stats">
+                  <div class="kb-stat"><strong>{FAQ_COUNT}</strong><span>标准问答</span></div>
+                  <div class="kb-stat"><strong>{SAMPLE_COUNT}</strong><span>检索样本</span></div>
+                  <div class="kb-stat"><strong>{ALIAS_COUNT}</strong><span>别名问法</span></div>
+                </div>
               </div>
+            </div>
+          </aside>
 
-              <div class="content-grid">
-                <section class="panel-card">
-                  <h2>当前主题</h2>
-                  {topic_panels}
-                </section>
-
-                <section class="panel-card">
-                  <div class="panel-title-row">
-                    <h2>问答对话</h2>
-                    <button id="clearChatBtn" class="clear-chat-btn" type="button">一键清除</button>
-                  </div>
-                  <div id="chatWindow" class="chat-window empty-chat"></div>
-                </section>
+          <main class="chat-shell glass">
+            <header class="chat-header">
+              <div class="assistant-id">
+                <div class="assistant-avatar">AI</div>
+                <div class="assistant-title">
+                  <h1>校园 FAQ 智能助理</h1>
+                  <p>本地检索 · 可解释 Top-3 · 低置信度拒答</p>
+                </div>
               </div>
-
-              <div class="candidate-section">
-                <section class="panel-card standalone-candidates">
-                  <div class="candidate-head">
-                    <div>
-                      <h2>Top-3 候选问题</h2>
-                      <p>候选问题单独展示，便于解释系统为什么返回当前答案。</p>
-                    </div>
-                    <span class="candidate-badge">可解释检索</span>
-                  </div>
-                  <div id="candidatePanel" class="candidate-list candidate-placeholder"></div>
-                </section>
+              <div class="header-actions">
+                <span class="online-pill"><span class="dot"></span>知识库在线</span>
+                <button id="clearChatBtn" class="clear-chat-btn" type="button">清除对话</button>
               </div>
+            </header>
 
-              <div class="quick-section">
-                <section class="panel-card">
-                  <h2>热门问题</h2>
-                  <div class="quick-list">{quick_questions}</div>
-                </section>
-              </div>
-            </section>
+            <div id="chatWindow" class="chat-window">
+              <section id="welcome" class="welcome">
+                <div class="welcome-orb">✦</div>
+                <h2>今天想了解什么？</h2>
+                <p>告诉我你的校园问题，我会从 {FAQ_COUNT} 条标准 FAQ 与 {SAMPLE_COUNT} 条问法样本中检索最匹配的答案，并展示 Top-3 候选依据。</p>
+                <div id="suggestionGrid" class="suggestion-grid">{suggestions}</div>
+                <div class="welcome-footnote">
+                  <span></span>本地运行 · 无需上传数据<span></span>中文问法优化<span></span>可解释检索
+                </div>
+              </section>
+              <div id="messages" class="messages" aria-live="polite"></div>
+            </div>
+
+            <div class="composer-wrap">
+              <form id="askForm" class="composer">
+                <textarea id="questionInput" rows="1" placeholder="输入你的校园问题，例如：成绩在哪里看？" autocomplete="off"></textarea>
+                <div class="composer-bottom">
+                  <span class="composer-hint"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span>
+                  <button id="sendBtn" class="send-btn" type="submit" aria-label="发送问题">↑</button>
+                </div>
+              </form>
+              <p class="composer-disclaimer">回答来自本地 FAQ 知识库；相似度低于 0.45 时会提示换一种问法。</p>
+            </div>
           </main>
+
+          <aside class="inspector glass" aria-label="检索依据">
+            <div class="inspector-head">
+              <div>
+                <span class="eyebrow">Explainable Retrieval</span>
+                <h2>Top-3 候选问题</h2>
+              </div>
+              <span class="top3-badge">独立展示</span>
+            </div>
+            <div class="inspector-scroll">
+              <div id="confidenceCard" class="confidence-card is-empty"></div>
+              <div id="candidatePanel" class="candidate-list"></div>
+            </div>
+            <div class="inspector-note">
+              <strong>为什么展示候选？</strong><br>
+              Top-3 候选与回答分开呈现，方便解释系统为什么返回当前答案；点击候选问题可填入提问框继续追问。
+            </div>
+          </aside>
         </div>
 
-        <script>
-          const tabs = Array.from(document.querySelectorAll('.topic-tab'));
-          const panels = Array.from(document.querySelectorAll('.topic-panel'));
-          const input = document.getElementById('questionInput');
-          const form = document.getElementById('askForm');
-          const chatWindow = document.getElementById('chatWindow');
-          const candidatePanel = document.getElementById('candidatePanel');
-          const clearChatBtn = document.getElementById('clearChatBtn');
-
-          function setTopic(key) {{
-            tabs.forEach(tab => tab.classList.toggle('active', tab.dataset.topic === key));
-            panels.forEach(panel => panel.classList.toggle('active', panel.dataset.panel === key));
-          }}
-
-          function escapeHtml(text) {{
-            return String(text).replace(/[&<>'"]/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}}[c]));
-          }}
-
-          function renderCandidates(items) {{
-            return items.map(item => `
-              <div class="candidate-row">
-                <div class="rank">${{item.rank}}</div>
-                <div class="candidate-main"><strong>${{escapeHtml(item.question)}}</strong><span>${{escapeHtml(item.source)}}</span></div>
-                <div class="candidate-score ${{item.level}}">${{item.score.toFixed(4)}}</div>
-              </div>
-            `).join('');
-          }}
-
-          function scrollChatToBottom() {{
-            chatWindow.scrollTop = chatWindow.scrollHeight;
-          }}
-
-          function typeAnswer(target, text, index = 0) {{
-            if (index === 0) {{
-              target.textContent = '';
-              target.classList.remove('done');
-            }}
-            if (index >= text.length) {{
-              target.classList.add('done');
-              return;
-            }}
-            target.textContent += text[index];
-            scrollChatToBottom();
-            setTimeout(() => typeAnswer(target, text, index + 1), 22);
-          }}
-
-          async function ask(question) {{
-            const q = question.trim();
-            if (!q) return;
-            input.value = q;
-            chatWindow.classList.remove('empty-chat');
-            chatWindow.insertAdjacentHTML('beforeend', `
-              <div class="bubble user">${{escapeHtml(q)}}</div>
-              <div class="bubble bot loading">正在检索 FAQ 知识库...</div>
-            `);
-            scrollChatToBottom();
-            candidatePanel.classList.add('candidate-placeholder');
-            candidatePanel.innerHTML = '正在生成 Top-3 候选问题...';
-            const loadingBubble = chatWindow.querySelector('.bubble.loading:last-child');
-            const res = await fetch('/api/ask?question=' + encodeURIComponent(q));
-            const data = await res.json();
-            if (!data.ok) {{
-              if (loadingBubble) {{
-                loadingBubble.classList.remove('loading');
-                loadingBubble.innerHTML = escapeHtml(data.message || '查询失败');
-              }}
-              candidatePanel.classList.add('candidate-placeholder');
-              candidatePanel.innerHTML = '暂无候选问题。';
-              return;
-            }}
-            const width = Math.max(0, Math.min(100, Math.round(data.score * 100)));
-            const resultHtml = `
-              <div class="bot-title">匹配结果</div>
-              <div class="meta-row">
-                <span class="pill ${{data.level}}">${{escapeHtml(data.confidence)}}</span>
-                <span class="pill mid">相似度：${{escapeHtml(data.score_text)}}</span>
-              </div>
-              <div><strong>最匹配问题：</strong>${{escapeHtml(data.matched_question)}}</div>
-              <div class="score-bar"><div style="width:${{width}}%"></div></div>
-              <div class="answer"><strong>标准答案：</strong><br><span class="typing-answer"></span></div>
-              ${{data.message ? `<p>${{escapeHtml(data.message)}}</p>` : ''}}
-            `;
-            if (loadingBubble) {{
-              loadingBubble.classList.remove('loading');
-              loadingBubble.innerHTML = resultHtml;
-            }}
-            const answerTarget = loadingBubble ? loadingBubble.querySelector('.typing-answer') : null;
-            if (answerTarget) {{
-              typeAnswer(answerTarget, data.answer);
-            }}
-            candidatePanel.classList.remove('candidate-placeholder');
-            candidatePanel.innerHTML = renderCandidates(data.candidates);
-            scrollChatToBottom();
-          }}
-
-          function selectQuestion(question) {{
-            input.value = question;
-            input.focus();
-          }}
-
-          function clearChat() {{
-            chatWindow.classList.add('empty-chat');
-            chatWindow.innerHTML = '';
-            candidatePanel.classList.add('candidate-placeholder');
-            candidatePanel.innerHTML = '';
-          }}
-
-          tabs.forEach(tab => tab.addEventListener('click', () => setTopic(tab.dataset.topic)));
-          document.querySelectorAll('[data-question]').forEach(btn => btn.addEventListener('click', () => selectQuestion(btn.dataset.question)));
-          form.addEventListener('submit', event => {{ event.preventDefault(); ask(input.value); }});
-          clearChatBtn.addEventListener('click', clearChat);
-          // 初始状态保持空白；点击快捷问题只填入提问框，点击“提问”后慢速生成回答；连续提问会保留历史对话。
-        </script>
+        <div id="toast" class="toast" role="status"></div>
+        <script>window.FAQ_TOPICS = {topic_json};</script>
+        <script>{page_js}</script>
       </body>
     </html>
     """
