@@ -255,12 +255,18 @@
   function resultHtml(data) {
     const score = Number(data.score) || 0;
     const width = Math.max(0, Math.min(100, Math.round(score * 100)));
+    const topSource = Array.isArray(data.candidates) && data.candidates[0]
+      ? data.candidates[0].source
+      : "本地 FAQ";
     return `
       <div class="answer-head">
         <span class="answer-label">匹配结果</span>
         <span class="confidence-pill ${escapeHtml(data.level)}">${escapeHtml(data.confidence)}</span>
       </div>
-      <div class="matched-question"><strong>最匹配问题</strong> · ${escapeHtml(data.matched_question)}</div>
+      <div class="matched-question">
+        <span class="matched-question-text"><strong>最匹配问题</strong> · ${escapeHtml(data.matched_question)}</span>
+        <span class="match-source">来源 · ${escapeHtml(topSource || "本地 FAQ")}</span>
+      </div>
       <div class="answer-text typing-answer"></div>
       ${data.message ? `<div class="low-confidence-note">${escapeHtml(data.message)}</div>` : ""}
       <div class="score-block">

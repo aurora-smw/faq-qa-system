@@ -714,8 +714,12 @@ a:focus-visible {
   padding: 24px 0 8px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 12px;
 }
+
+/* 同一轮问答保持紧凑，下一轮问题前留出明显呼吸感 */
+.message.user { margin-top: 16px; }
+.message.user:first-child { margin-top: 0; }
 
 .message {
   display: flex;
@@ -830,6 +834,10 @@ a:focus-visible {
   margin: 0 0 10px;
   padding: 9px 11px;
   border-radius: 11px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   color: #475569;
   font-size: 12px;
   line-height: 1.55;
@@ -837,9 +845,28 @@ a:focus-visible {
   border: 1px solid rgba(226, 232, 240, .9);
 }
 
+.matched-question-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
 .matched-question strong {
   color: #4f46e5;
   font-weight: 700;
+}
+
+.match-source {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid rgba(167, 243, 208, .92);
+  border-radius: 999px;
+  color: #047857;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(236, 253, 245, .95);
 }
 
 .answer-text {
@@ -1535,6 +1562,9 @@ a:focus-visible {
     overflow-x: auto;
     padding-bottom: 4px;
   }
+  .sidebar { padding: 10px 12px; }
+  .brand, .new-chat-btn, .side-section-label { display: none; }
+  .topic-list { margin-top: 0; }
   .topic-item {
     flex: 0 0 auto;
     width: auto;
@@ -1546,11 +1576,22 @@ a:focus-visible {
   .topic-copy small, .topic-count { display: none; }
   .topic-copy strong { font-size: 12px; }
   .mini-questions, .quick-label, .sidebar-footer { display: none; }
-  .chat-shell { width: 100%; height: 74vh; min-height: 560px; border-radius: 22px; }
-  .chat-header { min-height: 66px; padding: 11px 14px; }
+  body { padding-bottom: calc(94px + env(safe-area-inset-bottom)); }
+  .chat-shell {
+    width: 100%;
+    height: 74vh;
+    height: calc(100dvh - 140px);
+    min-height: 520px;
+    border-radius: 22px;
+    overflow: visible;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .chat-header { min-height: 66px; padding: 11px 14px; border-radius: 22px 22px 0 0; }
   .online-pill { display: none; }
-  .chat-window { padding: 0 13px; }
-  .messages { padding-top: 16px; gap: 16px; }
+  .chat-window { padding: 0 13px 104px; scroll-padding-bottom: 104px; }
+  .messages { padding-top: 16px; padding-bottom: 104px; gap: 10px; }
+  .message.user { margin-top: 12px; }
   .message-body { max-width: 86%; }
   .welcome { padding: 18px 2px 14px; }
   .welcome-orb { width: 52px; height: 52px; border-radius: 17px; font-size: 22px; }
@@ -1559,7 +1600,18 @@ a:focus-visible {
   .suggestion-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 14px; }
   .suggestion-card { min-height: 56px; padding: 10px 12px; }
   .suggestion-copy strong { font-size: 12.5px; }
-  .composer-wrap { padding: 8px 12px 10px; }
+  .composer-wrap {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    z-index: 50;
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .92) 42%);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .composer { max-width: none; }
   .composer-hint { display: none; }
   .inspector {
     width: 100%;
