@@ -20,6 +20,7 @@
   const metricsModal = document.getElementById("metricsModal");
   const metricsClose = document.getElementById("metricsClose");
   const metricsBody = document.getElementById("metricsBody");
+  const MIN_THINKING_MS = 620;
 
   let activeTopic = TOPICS.length ? TOPICS[0].key : "";
   let isAsking = false;
@@ -275,12 +276,16 @@
     document.body.classList.remove("metrics-open");
   }
 
-  function scrollToBottom(force) {
+  function scrollToBottom(force, smooth) {
     if (!chatWindow) return;
     const nearBottom = chatWindow.scrollHeight - chatWindow.scrollTop - chatWindow.clientHeight < 120;
     if (force || nearBottom) {
       window.requestAnimationFrame(() => {
-        chatWindow.scrollTop = chatWindow.scrollHeight;
+        if (smooth) {
+          chatWindow.scrollTo({ top: chatWindow.scrollHeight, behavior: "smooth" });
+        } else {
+          chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
       });
     }
   }
@@ -338,11 +343,12 @@
     if (!items || !items.length) {
       return '<div class="candidate-empty"><strong>暂无候选</strong>没有找到可展示的候选问题</div>';
     }
-    return items.map((item) => {
+    return items.map((item, index) => {
       const score = Number(item.score) || 0;
       const width = Math.max(0, Math.min(100, Math.round(score * 100)));
       return `
         <button class="candidate-card${item.rank === 1 ? " top" : ""}" type="button"
+          style="--delay:${index * 55}ms"
           data-question="${escapeHtml(item.question)}" title="点击填入提问框">
           <span class="candidate-topline">
             <span class="candidate-rank">${escapeHtml(item.rank)}</span>
@@ -445,11 +451,14 @@
   function loadingMessage() {
     return `
       <article class="message assistant loading-message">
-        <div class="assistant-avatar">A</div>
+        <div class="assistant-avatar is-thinking">A</div>
         <div class="message-body">
           <div class="bubble assistant-bubble loading-bubble">
             <span class="typing-dots"><i></i><i></i><i></i></span>
-            <span>正在检索本地 FAQ 知识库…</span>
+            <span class="thinking-copy">
+              <span class="thinking-text">正在思考</span>
+              <span class="thinking-sub">检索本地 FAQ 知识库</span>
+            </span>
           </div>
         </div>
       </article>
@@ -533,13 +542,18 @@
     messages.insertAdjacentHTML("beforeend", userMessage(q));
     messages.insertAdjacentHTML("beforeend", loadingMessage());
     renderInspectorLoading();
-    scrollToBottom(true);
+    scrollToBottom(true, true);
 
     const loading = messages.querySelector(".loading-message:last-child");
+    const startedAt = window.performance.now();
     try {
       const res = await fetch("/api/ask?question=" + encodeURIComponent(q));
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
+      const remaining = MIN_THINKING_MS - (window.performance.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      }
       if (gen !== generation) return;
 
       if (!data.ok) {
@@ -550,14 +564,17 @@
 
       if (loading) {
         loading.classList.remove("loading-message");
+        const avatar = loading.querySelector(".assistant-avatar");
+        if (avatar) avatar.classList.remove("is-thinking");
         const bubble = loading.querySelector(".assistant-bubble");
         bubble.classList.remove("loading-bubble");
+        bubble.classList.add("result-enter");
         bubble.innerHTML = resultHtml(data);
         const target = bubble.querySelector(".typing-answer");
         typeAnswer(target, String(data.answer || ""), gen, 0);
       }
       renderInspector(data);
-      scrollToBottom(true);
+      scrollToBottom(true, true);
     } catch (error) {
       if (gen !== generation) return;
       if (loading) loading.outerHTML = errorMessage("查询失败：" + error.message + "，请确认本地服务仍在运行。");
