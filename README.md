@@ -24,6 +24,10 @@
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
+## 同类项目调研
+
+GitHub 同类校园 FAQ、轻量检索与 RAG 项目的对比、可借鉴点和改进路线，见 [docs/github-benchmark.md](docs/github-benchmark.md)。
+
 ## 2. 项目结构
 
 ```text
