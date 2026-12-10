@@ -1281,6 +1281,30 @@ a:focus-visible {
   background: rgba(248, 250, 252, .9);
 }
 
+.stop-btn {
+  height: 34px;
+  flex: 0 0 auto;
+  padding: 0 13px;
+  border: 1px solid rgba(239, 68, 68, .22);
+  border-radius: 11px;
+  color: #dc2626;
+  background: rgba(254, 242, 242, .9);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s ease, transform .2s ease;
+}
+
+.stop-btn:hover {
+  background: #fee2e2;
+  transform: translateY(-1px);
+}
+
+.stop-btn[hidden] {
+  display: none;
+}
+
 .send-btn {
   width: 36px;
   height: 36px;

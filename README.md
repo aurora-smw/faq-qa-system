@@ -33,7 +33,8 @@ GitHub 同类校园 FAQ、轻量检索与 RAG 项目的对比、可借鉴点和�
 ```text
 faq-qa-system/
 ├─ app.py                      # 命令行演示入口
-├─ web_demo.py                 # FastAPI Web演示入口
+├─ web_demo.py                 # FastAPI Web演示入口（含 SSE、反馈、后台管理）
+├─ configure_ai.ps1            # 本地隐藏输入 DeepSeek Key 并重启
 ├─ web_static/
 │  ├─ app.css                  # 玻璃拟态三栏页面样式
 │  └─ app.js                   # 聊天、主题切换、候选区、评估面板交互
@@ -47,11 +48,13 @@ faq-qa-system/
 │  ├─ test_retriever.py        # 检索器单元测试
 │  ├─ test_normalizer.py       # 查询归一化与别名规则测试
 │  ├─ test_memory_feedback.py  # 多轮上下文、提示词与反馈测试
+│  ├─ test_guardrails.py       # 隐私、注入、超范围护栏测试
 │  └─ test_llm.py              # 可选模型适配与回退测试
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
 │  ├─ query_aliases.json       # 校园简称/口语/错别字归一化规则
-│  └─ eval_dashboard.json      # 评估面板数据
+│  ├─ eval_dashboard.json      # 评估面板数据
+│  └─ pending_faqs.json        # 后台导入待审核（运行时生成）
 ├─ docs/
 │  ├─ task-book.md
 │  ├─ report-template.md
@@ -62,7 +65,8 @@ faq-qa-system/
 └─ src/
    ├─ __init__.py
    ├─ data_utils.py            # 数据加载与扩展
-   ├─ normalizer.py             # 校园简称、口语、错别字归一化
+   ├─ normalizer.py            # 校园简称、口语、错别字归一化
+   ├─ guardrails.py            # 隐私、提示注入、超范围轻量护栏
    ├─ experiments.py           # 检索方案对比实验
    ├─ llm.py                   # 可选 OpenAI 兼容模型适配与回退
    └─ retriever.py             # 轻量FAQ检索器
@@ -98,7 +102,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代和反馈写读，共 19 项。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏，共 24 项。
 
 ### Web Demo
 
@@ -136,6 +140,8 @@ http://127.0.0.1:7860/
 - 匹配结果按“标题 → 最匹配问题 → 答案 → 相似度 → 操作”从上到下逐段展开，避免整张卡片瞬间出现。
 - 连续提问会保留上一轮问答，形成多轮历史记录；最近 6 条消息作为上下文，`那/这个/它/还/再` 等指代问法会先结合上一轮问题检索，避免“那需要什么材料”丢失主语。
 - 每条回答下方提供“有帮助 / 没帮助”，写入本地 `data/feedback.jsonl`，并在“效果评估”面板展示总反馈、满意率和分项数量。
+- 回答通过 `/api/ask/stream` 真实 SSE 分片返回，页面边收边显示；生成中可点击“停止”，停止后保留已生成内容。
+- 提问前会做隐私、提示注入和明显超范围请求的轻量拦截，被拦截时不会检索或调用模型。
 - 右侧独立展示最高相似度、置信度标签和 Top-3 候选问题；点击候选问题可填入输入框继续追问。
 - 匹配结果旁显示“来源 · 标准问法 / 扩展问法”，让答案的命中依据更直观。
 - 检索前会做全半角/大小写/标点归一化，并通过 `data/query_aliases.json` 处理“成绩在哪看”“寝室”“饭卡”“咋办”等校园简称和口语表达。
@@ -151,8 +157,19 @@ http://127.0.0.1:7860/
 | POST | `/api/feedback` | body：`question`、`answer`、`matched_question`、`helpful`、`comment` |
 | GET | `/api/config` | 返回模型是否可用、provider/model，不返回 Key |
 | GET | `/api/metrics` | 返回评估面板数据，并附带用户反馈汇总 |
+| POST | `/api/ask/stream` | 真实 SSE 流式回答，事件依次为 `status/meta/delta/done` |
+| GET | `/admin` | 本地数据管理页：CSV 上传、待审核、通过/拒绝 |
+| POST | `/api/admin/import` | body：`csv_text`；解析并写入待审核区 |
+| GET | `/api/admin/pending` | 返回待审核记录 |
+| POST | `/api/admin/review` | body：`id`、`action=approve/reject` |
 
 反馈默认写入 `data/feedback.jsonl`，可用环境变量 `FAQ_FEEDBACK_PATH` 指向其他位置；该文件不进入 Git。
+
+后台导入先写入 `data/pending_faqs.json`，审核通过才追加到 FAQ CSV 并重建检索索引；可设置 `FAQ_ADMIN_TOKEN`，并在请求头携带 `X-Admin-Token`。默认是本地课程演示，不开启鉴权；公网部署前必须加鉴权。
+
+### 护栏
+
+`src/guardrails.py` 在检索前拦截空问题、超长问题、手机号/身份证、提示注入和明显超范围请求。被拦截时返回 `blocked=true` 与可读提示，不访问知识库或模型。
 
 ## 5. 当前技术路线
 
@@ -165,6 +182,10 @@ http://127.0.0.1:7860/
 - 加入基础拒答阈值
 - 使用 FastAPI + HTML/CSS/JavaScript 提供 App 式单页交互界面
 - 提供 6 个主题分类、60 个快捷问题和对话式答案展示
+- 支持最近 3 轮会话上下文、查询归一化、SSE 流式输出与停止生成
+- 回答支持“有帮助/没帮助”反馈，评估面板展示满意率
+- 检索前做隐私、提示注入和超范围轻量护栏
+- 提供 `/admin` 本地数据管理：CSV 导入、去重、待审核、通过/拒绝
 - 内置“效果评估”面板，可查看留一法指标、方案对比曲线、标准/别名对比和置信度分桶
 
 ### 当前已验证内容
@@ -286,4 +307,6 @@ py -3 web_demo.py
 
 ## 9. 当前状态
 
-目前项目已完成轻量版骨架、95条FAQ知识库、377个检索样本、评估脚本与效果面板、三栏玻璃拟态 FastAPI Web Demo、6类主题与60个快捷问题，以及报告/PPT/提交材料。
+目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果面板、三栏玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
+
+P0（会话记忆、查询归一化、反馈闭环）与 P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）已实现；24 项单元测试通过。P2 的混合检索、Docker/PWA、登录审计等留作后续扩展，评估面板中的混合检索指标来自离线实验，不代表当前线上默认启用了 BM25/embedding。

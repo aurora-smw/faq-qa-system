@@ -186,7 +186,7 @@
 | 查询归一化 | 新增 `data/query_aliases.json`，处理校园简称、错别字、全半角；检索前归一化 | 别名 Top-1 相对当前 76.95% 有提升；原有测试全过 |
 | 反馈闭环 | 新增 `/api/feedback`，写 `data/feedback.jsonl`；结果卡增加“有帮助/没帮助” | 反馈可落盘；评估面板能看到满意度 |
 
-> 2026-12-11 状态：P0 三项均已落地。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback` 和评估面板反馈卡；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714，19 项测试通过。
+> 2026-12-11 状态：P0 三项均已落地，P1 的 SSE/停止、CSV 导入/审核、轻量护栏也已实现。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback`、`/api/ask/stream`、`/admin` 和 `src/guardrails.py`；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714，24 项测试通过。
 
 ### P1：2–4 天，提升演示完成度
 

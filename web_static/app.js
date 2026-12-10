@@ -11,6 +11,7 @@
   const input = document.getElementById("questionInput");
   const form = document.getElementById("askForm");
   const sendBtn = document.getElementById("sendBtn");
+  const stopBtn = document.getElementById("stopBtn");
   const candidatePanel = document.getElementById("candidatePanel");
   const confidenceCard = document.getElementById("confidenceCard");
   const clearChatBtn = document.getElementById("clearChatBtn");
@@ -32,6 +33,8 @@
   let aiEnabled = false;
   let metricsRequest = null;
   let conversationHistory = [];
+  let currentController = null;
+  let currentStreamTarget = null;
 
   function escapeHtml(text) {
     return String(text == null ? "" : text).replace(/[&<>'"]/g, (ch) => ({
@@ -580,20 +583,91 @@
     `;
   }
 
-  async function requestAnswer(q) {
-    const body = {
-      question: q,
-      ai: aiEnabled ? 1 : 0,
-      history: conversationHistory.slice(-6)
-    };
+  async function streamAnswer(q, loading, gen) {
+    const controller = new AbortController();
+    currentController = controller;
+    if (stopBtn) stopBtn.hidden = false;
+    let payload = null;
+    let target = null;
+    let text = "";
     try {
-      return await fetch("/api/ask", {
+      const response = await fetch("/api/ask/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify({
+          question: q,
+          ai: aiEnabled ? 1 : 0,
+          history: conversationHistory.slice(-6)
+        }),
+        signal: controller.signal
       });
-    } catch (error) {
-      return fetch("/api/ask?question=" + encodeURIComponent(q) + (aiEnabled ? "&ai=1" : ""));
+      if (!response.ok || !response.body) {
+        throw new Error("HTTP " + response.status);
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const dataLines = block.split("\n")
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trim());
+          if (dataLines.length) {
+            const event = JSON.parse(dataLines.join("\n"));
+            if (event.type === "status" && loading) {
+              const status = loading.querySelector(".thinking-text");
+              if (status) status.textContent = event.message || "正在思考";
+            } else if (event.type === "meta") {
+              payload = event.payload || {};
+              if (loading) {
+                loading.classList.remove("loading-message");
+                const avatar = loading.querySelector(".assistant-avatar");
+                if (avatar) avatar.classList.remove("is-thinking");
+                const bubble = loading.querySelector(".assistant-bubble");
+                bubble.classList.remove("loading-bubble");
+                bubble.classList.add("result-enter", "is-revealing");
+                bubble.dataset.question = String(payload.question || q);
+                bubble.dataset.matchedQuestion = String(payload.matched_question || "");
+                bubble.dataset.answerOrigin = String(payload.answer_origin || "faq");
+                bubble.dataset.aiUsed = payload.ai_used ? "1" : "0";
+                bubble.innerHTML = resultHtml({ ...payload, answer: "" });
+                target = bubble.querySelector(".typing-answer");
+                currentStreamTarget = target;
+                renderInspector(payload);
+                revealResult(bubble, target, "", gen);
+              }
+            } else if (event.type === "delta") {
+              if (target && gen === generation) {
+                text += event.text || "";
+                target.textContent = text;
+                scrollToBottom(true, false);
+              }
+            } else if (event.type === "done") {
+              payload = event.payload || payload;
+              if (target) {
+                target.textContent = text || String((payload && payload.answer) || "");
+                target.classList.add("done");
+              }
+              return payload;
+            }
+          }
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+      if (payload) {
+        if (target) target.textContent = text || String(payload.answer || "");
+        return payload;
+      }
+      throw new Error("流式响应为空");
+    } finally {
+      if (currentController === controller) currentController = null;
+      if (stopBtn) stopBtn.hidden = true;
     }
   }
 
@@ -619,38 +693,18 @@
     scrollToBottom(true, true);
 
     const loading = messages.querySelector(".loading-message:last-child");
-    const startedAt = window.performance.now();
     try {
-      const res = await requestAnswer(q);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      const remaining = MIN_THINKING_MS - (window.performance.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise((resolve) => window.setTimeout(resolve, remaining));
-      }
+      const data = await streamAnswer(q, loading, gen);
       if (gen !== generation) return;
 
-      if (!data.ok) {
-        if (loading) loading.outerHTML = errorMessage(data.message || "查询失败，请稍后再试。");
+      if (!data || !data.ok) {
+        if (loading && loading.parentNode) {
+          loading.outerHTML = errorMessage((data && data.message) || "查询失败，请稍后再试。");
+        }
         renderInspectorEmpty();
         return;
       }
 
-      if (loading) {
-        loading.classList.remove("loading-message");
-        const avatar = loading.querySelector(".assistant-avatar");
-        if (avatar) avatar.classList.remove("is-thinking");
-        const bubble = loading.querySelector(".assistant-bubble");
-        bubble.classList.remove("loading-bubble");
-        bubble.classList.add("result-enter", "is-revealing");
-        bubble.dataset.question = String(data.question || q);
-        bubble.dataset.matchedQuestion = String(data.matched_question || "");
-        bubble.dataset.answerOrigin = String(data.answer_origin || "faq");
-        bubble.dataset.aiUsed = data.ai_used ? "1" : "0";
-        bubble.innerHTML = resultHtml(data);
-        const target = bubble.querySelector(".typing-answer");
-        revealResult(bubble, target, String(data.answer || ""), gen);
-      }
       conversationHistory.push({ role: "user", content: String(data.question || q) });
       conversationHistory.push({ role: "assistant", content: String(data.answer || "") });
       conversationHistory = conversationHistory.slice(-6);
@@ -659,9 +713,22 @@
       scrollToBottom(true, true);
     } catch (error) {
       if (gen !== generation) return;
-      if (loading) loading.outerHTML = errorMessage("查询失败：" + error.message + "，请确认本地服务仍在运行。");
+      if (error && error.name === "AbortError") {
+        const hasResult = loading && !loading.classList.contains("loading-message");
+        if (!hasResult && loading && loading.parentNode) {
+          loading.outerHTML = errorMessage("已停止生成，可以继续追问或重新提问。");
+        }
+        if (!hasResult) renderInspectorEmpty();
+        showToast("已停止生成");
+        return;
+      }
+      if (loading) {
+        loading.outerHTML = errorMessage("查询失败：" + error.message + "，请确认本地服务仍在运行。");
+      }
       renderInspectorEmpty();
     } finally {
+      currentStreamTarget = null;
+      if (stopBtn) stopBtn.hidden = true;
       if (gen === generation) {
         isAsking = false;
         sendBtn.disabled = false;
@@ -671,9 +738,14 @@
 
   function clearChat(options) {
     const opts = options || {};
+    if (currentController) {
+      currentController.abort();
+      currentController = null;
+    }
     generation += 1;
     isAsking = false;
     sendBtn.disabled = false;
+    if (stopBtn) stopBtn.hidden = true;
     messages.innerHTML = "";
     welcome.classList.remove("is-hidden");
     chatWindow.scrollTop = 0;
@@ -770,6 +842,12 @@
     event.preventDefault();
     ask(input.value);
   });
+
+  if (stopBtn) {
+    stopBtn.addEventListener("click", () => {
+      if (currentController) currentController.abort();
+    });
+  }
 
   input.addEventListener("input", autoResize);
   input.addEventListener("keydown", (event) => {
