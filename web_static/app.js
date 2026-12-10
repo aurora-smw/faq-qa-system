@@ -154,7 +154,7 @@
           <div class="flow-head">LOCAL RETRIEVAL</div>
           <div class="flow-step">
             <span>01</span>
-            <div><strong>问题表示</strong><small>字符 + 双字片段向量</small></div>
+            <div><strong>问题表示</strong><small>字符 + IDF 加权向量</small></div>
           </div>
           <div class="flow-step">
             <span>02</span>

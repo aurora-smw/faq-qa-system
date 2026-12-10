@@ -1,6 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass
-from math import sqrt
+from math import log, sqrt
 from typing import Dict, List, Optional, Sequence
 
 
@@ -18,15 +18,12 @@ class FAQRetriever:
         self.items: List[Dict] = []
         self.vectors: List[Counter] = []
         self.norms: List[float] = []
+        self.idf: Dict[str, float] = {}
 
     @staticmethod
     def tokenize(text: str) -> List[str]:
         clean = text.strip().lower()
-        if not clean:
-            return []
-        chars = [ch for ch in clean if not ch.isspace()]
-        bigrams = [clean[i : i + 2] for i in range(len(clean) - 1) if " " not in clean[i : i + 2]]
-        return chars + bigrams
+        return [ch for ch in clean if not ch.isspace()]
 
     @classmethod
     def vectorize(cls, text: str) -> Counter:
@@ -44,22 +41,46 @@ class FAQRetriever:
         dot = sum(left[token] * right[token] for token in common)
         return dot / (left_norm * right_norm)
 
+    def weighted_vectorize(self, text: str) -> Counter:
+        counts = self.vectorize(text)
+        return Counter({token: count * self.idf.get(token, 1.0) for token, count in counts.items()})
+
     def build_index(self, items: Sequence[Dict]) -> None:
         self.items = list(items)
-        self.vectors = [self.vectorize(item["question"]) for item in self.items]
+        document_frequency: Counter = Counter()
+        for item in self.items:
+            document_frequency.update(set(self.tokenize(item["question"])))
+
+        total = len(self.items)
+        self.idf = {
+            token: log((total + 1) / (frequency + 1)) + 1.0
+            for token, frequency in document_frequency.items()
+        }
+        self.vectors = [self.weighted_vectorize(item["question"]) for item in self.items]
         self.norms = [self.norm(vector) for vector in self.vectors]
 
-    def search(self, user_question: str, top_k: int = 3) -> List[SearchResult]:
+    def search(
+        self,
+        user_question: str,
+        top_k: int = 3,
+        exclude_question: Optional[str] = None,
+    ) -> List[SearchResult]:
         if not self.items:
             raise RuntimeError("Index has not been built.")
 
-        query_vector = self.vectorize(user_question)
+        query_vector = self.weighted_vectorize(user_question)
         query_norm = self.norm(query_vector)
-        scored_items = []
+        best_by_faq: Dict[int, tuple] = {}
         for item, vector, vector_norm in zip(self.items, self.vectors, self.norms):
+            if exclude_question is not None and item["question"] == exclude_question:
+                continue
             score = self.cosine_similarity(query_vector, vector, query_norm, vector_norm)
-            scored_items.append((score, item))
+            faq_id = int(item["faq"])
+            current = best_by_faq.get(faq_id)
+            if current is None or score > current[0]:
+                best_by_faq[faq_id] = (score, item)
 
+        scored_items = list(best_by_faq.values())
         scored_items.sort(key=lambda pair: pair[0], reverse=True)
         results: List[SearchResult] = []
         for score, item in scored_items[:top_k]:
