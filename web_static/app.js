@@ -16,6 +16,7 @@
   const clearChatBtn = document.getElementById("clearChatBtn");
   const newChatBtn = document.getElementById("newChatBtn");
   const toastEl = document.getElementById("toast");
+  const aiBtn = document.getElementById("aiBtn");
   const metricsBtn = document.getElementById("metricsBtn");
   const metricsModal = document.getElementById("metricsModal");
   const metricsClose = document.getElementById("metricsClose");
@@ -27,6 +28,8 @@
   let generation = 0;
   let toastTimer = null;
   let metricsLoaded = false;
+  let aiAvailable = false;
+  let aiEnabled = false;
   let metricsRequest = null;
 
   function escapeHtml(text) {
@@ -457,7 +460,7 @@
             <span class="typing-dots"><i></i><i></i><i></i></span>
             <span class="thinking-copy">
               <span class="thinking-text">正在思考</span>
-              <span class="thinking-sub">检索本地 FAQ 知识库</span>
+              <span class="thinking-sub">${aiEnabled ? "检索 FAQ 并调用模型" : "检索本地 FAQ 知识库"}</span>
             </span>
           </div>
         </div>
@@ -514,6 +517,7 @@
     const topSource = Array.isArray(data.candidates) && data.candidates[0]
       ? data.candidates[0].source
       : "本地 FAQ";
+    const sourceLabel = topSource + (data.answer_origin === "model" ? " · AI 润色" : "");
     return `
       <div class="reveal-slot">
         <div class="answer-head">
@@ -524,7 +528,7 @@
       <div class="reveal-slot">
         <div class="matched-question">
           <span class="matched-question-text"><strong>最匹配问题</strong> · ${escapeHtml(data.matched_question)}</span>
-          <span class="match-source">来源 · ${escapeHtml(topSource || "本地 FAQ")}</span>
+          <span class="match-source">来源 · ${escapeHtml(sourceLabel || "本地 FAQ")}</span>
         </div>
       </div>
       <div class="reveal-slot">
@@ -583,7 +587,7 @@
     const loading = messages.querySelector(".loading-message:last-child");
     const startedAt = window.performance.now();
     try {
-      const res = await fetch("/api/ask?question=" + encodeURIComponent(q));
+      const res = await fetch("/api/ask?question=" + encodeURIComponent(q) + (aiEnabled ? "&ai=1" : ""));
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const remaining = MIN_THINKING_MS - (window.performance.now() - startedAt);
@@ -609,6 +613,7 @@
         const target = bubble.querySelector(".typing-answer");
         revealResult(bubble, target, String(data.answer || ""), gen);
       }
+      if (data.ai_error) showToast("模型未返回，已回退本地答案");
       renderInspector(data);
       scrollToBottom(true, true);
     } catch (error) {
@@ -697,6 +702,41 @@
 
   clearChatBtn.addEventListener("click", () => clearChat());
   newChatBtn.addEventListener("click", () => clearChat());
+
+  async function loadAiConfig() {
+    if (!aiBtn) return;
+    try {
+      const response = await fetch("/api/config");
+      const data = await response.json();
+      aiAvailable = Boolean(data.available);
+      aiBtn.classList.toggle("is-unavailable", !aiAvailable);
+      aiBtn.setAttribute("aria-disabled", String(!aiAvailable));
+      aiBtn.title = aiAvailable
+        ? "已配置 " + (data.model || "模型") + "，点击开启 AI 增强"
+        : "未配置 DEEPSEEK_API_KEY，查看 README 的“可选接入大模型”";
+    } catch (error) {
+      aiAvailable = false;
+      aiBtn.classList.add("is-unavailable");
+      aiBtn.setAttribute("aria-disabled", "true");
+      aiBtn.title = "无法读取模型配置";
+    }
+  }
+
+  if (aiBtn) {
+    aiBtn.addEventListener("click", () => {
+      if (!aiAvailable) {
+        showToast("未配置模型 API Key，查看 README 的“可选接入大模型”");
+        return;
+      }
+      aiEnabled = !aiEnabled;
+      aiBtn.classList.toggle("is-on", aiEnabled);
+      aiBtn.setAttribute("aria-pressed", String(aiEnabled));
+      const label = aiBtn.querySelector(".ai-btn-label");
+      if (label) label.textContent = aiEnabled ? "AI 已开" : "AI 增强";
+      showToast(aiEnabled ? "AI 增强已开启，将用模型润色检索答案" : "已切回纯本地检索");
+    });
+  }
+
   if (metricsBtn) metricsBtn.addEventListener("click", openMetrics);
   if (metricsClose) metricsClose.addEventListener("click", closeMetrics);
   if (metricsModal) {
@@ -713,6 +753,7 @@
   setTopic(activeTopic, { notify: false });
   renderInspectorEmpty();
   autoResize();
+  loadAiConfig();
 
   if (new URLSearchParams(window.location.search).get("metrics") === "1") {
     window.setTimeout(openMetrics, 350);

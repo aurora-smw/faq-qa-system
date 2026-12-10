@@ -20,7 +20,7 @@
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
 - Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
-- 在线演示（临时 localhost.run 隧道）：<https://0b43c4146bc4ba.app.lhr.life>
+- 在线演示（临时 localhost.run 隧道，可能轮换）：<https://5bbbf9c1759e02.app.lhr.life>
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
@@ -37,9 +37,11 @@ faq-qa-system/
 ├─ tools/
 │  └─ build_eval_dashboard.py  # 生成评估面板数据
 ├─ requirements.txt            # 依赖列表
+├─ .env.example                # 可选模型配置示例（不含真实 Key）
 ├─ README.md                   # 项目说明
 ├─ tests/
-│  └─ test_retriever.py        # 检索器单元测试
+│  ├─ test_retriever.py        # 检索器单元测试
+│  └─ test_llm.py              # 可选模型适配与回退测试
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
 │  └─ eval_dashboard.json      # 评估面板数据
@@ -54,6 +56,7 @@ faq-qa-system/
    ├─ __init__.py
    ├─ data_utils.py            # 数据加载与扩展
    ├─ experiments.py           # 检索方案对比实验
+   ├─ llm.py                   # 可选 OpenAI 兼容模型适配与回退
    └─ retriever.py             # 轻量FAQ检索器
 ```
 
@@ -174,6 +177,36 @@ http://127.0.0.1:7860/
 ![效果评估面板](docs/eval-preview.png)
 
 > 说明：本项目是轻量检索系统，不是训练式模型，因此展示的是离线检索指标曲线，不是 loss/epoch 训练曲线。
+
+### 可选接入大模型（默认关闭）
+
+项目不依赖大模型也能完整运行。配置 API Key 后，页面顶部“AI 增强”按钮会变为可点击状态：先由 FAQ 检索确定事实答案，再让模型基于该答案和 Top-3 候选项做中文润色；模型失败或超时会自动回退到原始检索答案。
+
+PowerShell 临时设置：
+
+```powershell
+$env:DEEPSEEK_API_KEY="sk-..."
+$env:DEEPSEEK_MODEL="deepseek-chat"
+$env:DEEPSEEK_BASE_URL="https://api.deepseek.com"
+py -3 web_demo.py
+```
+
+也可以使用任意 OpenAI 兼容接口：
+
+```powershell
+$env:LLM_API_KEY="..."
+$env:LLM_BASE_URL="https://your-endpoint/v1"
+$env:LLM_MODEL="your-model"
+py -3 web_demo.py
+```
+
+说明：
+
+- 未配置 Key 时按钮为禁用状态，页面仍按纯检索方式工作。
+- 只有检索分数达到 0.45 才会调用模型；低置信度问题继续走拒答逻辑。
+- Key 只通过环境变量读取，不写入代码、CSV、Git 仓库或提交包。
+- 模型只接收问题、检索答案和 Top-3 候选文本，不接收整份知识库。
+- 接口超时默认 8 秒，失败时保留原答案并提示已回退。
 
 ### 后续增强方向
 

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from src.data_utils import expand_questions, load_faq
+from src.llm import generate_answer as generate_ai_answer, get_ai_config
 from src.retriever import FAQRetriever
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -117,6 +118,9 @@ def ask_payload(question: str) -> dict:
         "ok": True,
         "question": question,
         "answer": answer,
+        "answer_origin": "faq",
+        "ai_requested": False,
+        "ai_used": False,
         "matched_question": best.matched_question,
         "score": round(best.score, 4),
         "score_text": f"{best.score:.4f}",
@@ -245,6 +249,9 @@ def render_page() -> str:
               </div>
               <div class="header-actions">
                 <span class="online-pill"><span class="dot"></span>知识库在线</span>
+                <button id="aiBtn" class="ai-btn" type="button" aria-pressed="false" title="可选：调用大模型润色答案">
+                  <span class="ai-btn-icon">✦</span><span class="ai-btn-label">AI 增强</span>
+                </button>
                 <button id="metricsBtn" class="metrics-btn" type="button" aria-haspopup="dialog">
                   <span class="metrics-btn-icon">▥</span><span class="metrics-btn-label">效果评估</span>
                 </button>
@@ -342,9 +349,30 @@ def ask(question: str = "") -> HTMLResponse:
     )
 
 
+@app.get("/api/config")
+def api_config() -> JSONResponse:
+    return JSONResponse(get_ai_config())
+
+
 @app.get("/api/ask")
-def api_ask(question: str = "") -> JSONResponse:
-    return JSONResponse(ask_payload(question))
+def api_ask(question: str = "", ai: int = 0) -> JSONResponse:
+    payload = ask_payload(question)
+    payload["ai_requested"] = bool(ai)
+    if ai and payload.get("ok") and float(payload.get("score", 0)) >= 0.45:
+        generated = generate_ai_answer(
+            question,
+            str(payload.get("answer", "")),
+            payload.get("candidates") or [],
+        )
+        if generated.get("ok"):
+            payload["original_answer"] = payload["answer"]
+            payload["answer"] = generated["answer"]
+            payload["answer_origin"] = "model"
+            payload["ai_used"] = True
+            payload["ai_model"] = generated.get("model", "")
+        else:
+            payload["ai_error"] = generated.get("error", "模型调用失败")
+    return JSONResponse(payload)
 
 
 @app.get("/api/metrics")
