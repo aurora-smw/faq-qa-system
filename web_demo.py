@@ -12,7 +12,7 @@ from typing import List
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from src.data_utils import expand_questions, load_faq
@@ -55,8 +55,11 @@ ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
 FEEDBACK_PATH = Path(os.environ.get("FAQ_FEEDBACK_PATH") or (BASE_DIR / "data" / "feedback.jsonl"))
 FEEDBACK_LOCK = threading.Lock()
-PENDING_PATH = BASE_DIR / "data" / "pending_faqs.json"
+PENDING_PATH = Path(os.environ.get("FAQ_PENDING_PATH") or (BASE_DIR / "data" / "pending_faqs.json"))
 ADMIN_TOKEN = os.environ.get("FAQ_ADMIN_TOKEN", "")
+AUDIT_PATH = Path(os.environ.get("FAQ_AUDIT_PATH") or (BASE_DIR / "data" / "admin_audit.jsonl"))
+AUDIT_LOCK = threading.Lock()
+PWA_ICONS = {"icon-192.png", "icon-512.png", "apple-touch-icon.png"}
 
 
 def _load_dashboard() -> dict:
@@ -108,6 +111,47 @@ def append_feedback(request) -> None:
         FEEDBACK_PATH.parent.mkdir(parents=True, exist_ok=True)
         with FEEDBACK_PATH.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+def _client_host(request: Request) -> str:
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def audit_event(action: str, detail: dict, request: Request = None) -> None:
+    """Append an admin audit record without ever storing the token."""
+    record = {
+        "at": datetime.now().isoformat(timespec="seconds"),
+        "action": str(action)[:40],
+        "client": _client_host(request) if request else "system",
+        "detail": detail,
+    }
+    try:
+        with AUDIT_LOCK:
+            AUDIT_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with AUDIT_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def audit_summary(limit: int = 12) -> List[dict]:
+    if not AUDIT_PATH.exists():
+        return []
+    try:
+        lines = AUDIT_PATH.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    records: List[dict] = []
+    for line in lines[-max(1, limit):]:
+        try:
+            item = json.loads(line)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(item, dict):
+            records.append(item)
+    return list(reversed(records))
+
 
 TOPIC_GROUPS = [
     {
@@ -487,6 +531,11 @@ def render_page() -> str:
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#667eea" />
+        <meta name="application-name" content="FAQ 智答" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <title>校园 FAQ 智能助理</title>
         <style>{page_css}</style>
       </head>
@@ -614,6 +663,35 @@ def render_page() -> str:
     """
 
 
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    return FileResponse(
+        WEB_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    return FileResponse(
+        WEB_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/icons/{name}")
+def pwa_icon(name: str):
+    if name not in PWA_ICONS:
+        return JSONResponse({"ok": False, "message": "icon not found"}, status_code=404)
+    return FileResponse(
+        WEB_DIR / "icons" / name,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/", response_class=HTMLResponse)
 def home() -> str:
     return render_page()
@@ -717,8 +795,28 @@ def api_metrics() -> JSONResponse:
 @app.post("/api/admin/import")
 def api_admin_import(request: ImportRequest, http_request: Request) -> JSONResponse:
     if not _check_admin(http_request):
+        audit_event("admin_denied", {"path": "/api/admin/import"}, http_request)
         return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
-    return JSONResponse(_import_csv(request.csv_text))
+    result = _import_csv(request.csv_text)
+    audit_event(
+        "import",
+        {
+            "received": result.get("received", 0),
+            "accepted": result.get("accepted", 0),
+            "duplicates": result.get("duplicates", 0),
+            "rejected": result.get("rejected", 0),
+        },
+        http_request,
+    )
+    return JSONResponse(result)
+
+
+@app.get("/api/admin/audit")
+def api_admin_audit(http_request: Request) -> JSONResponse:
+    if not _check_admin(http_request):
+        audit_event("admin_denied", {"path": "/api/admin/audit"}, http_request)
+        return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
+    return JSONResponse({"ok": True, "items": audit_summary()})
 
 
 @app.get("/api/admin/pending")
@@ -732,6 +830,7 @@ def api_admin_pending(http_request: Request) -> JSONResponse:
 @app.post("/api/admin/review")
 def api_admin_review(request: ReviewRequest, http_request: Request) -> JSONResponse:
     if not _check_admin(http_request):
+        audit_event("admin_denied", {"path": "/api/admin/review"}, http_request)
         return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
     if request.action not in {"approve", "reject"}:
         return JSONResponse({"ok": False, "message": "action 只能是 approve 或 reject。"})
@@ -763,6 +862,16 @@ def api_admin_review(request: ReviewRequest, http_request: Request) -> JSONRespo
         _reload_index()
     items = [item for item in items if item.get("id") != request.id]
     _save_pending(items)
+    audit_event(
+        "review",
+        {
+            "id": request.id,
+            "action": request.action,
+            "faq_count": FAQ_COUNT,
+            "pending_count": len(items),
+        },
+        http_request,
+    )
     return JSONResponse({
         "ok": True,
         "action": request.action,
@@ -787,6 +896,7 @@ button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:10px;color:#ff
 button.secondary{background:#eef2ff;color:#4f46e5}button.danger{background:#fef2f2;color:#dc2626}button:disabled{opacity:.5;cursor:wait}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.muted{color:#94a3b8;font-size:12px}
 .pending{border:1px solid #e7ecf8;border-radius:14px;padding:12px;margin:10px 0;background:#fafbff}.pending strong{display:block;font-size:14px;margin-bottom:4px}.pending span{font-size:12px;color:#64748b;display:block;margin-bottom:6px}
+.audit-item{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed #e7ecf8;font-size:12px;color:#64748b}.audit-item:last-child{border-bottom:0}.audit-action{font-weight:700;color:#4f46e5;min-width:58px}.audit-time{color:#94a3b8;margin-left:auto;white-space:nowrap}
 .status{font-size:13px;padding:10px 12px;border-radius:10px;background:#f8fafc;color:#475569;margin-top:10px;white-space:pre-wrap}
 a{color:#4f46e5}
 </style>
@@ -804,6 +914,10 @@ a{color:#4f46e5}
 <div class="card">
 <div class="row" style="justify-content:space-between"><h2 style="margin:0">待审核 <span id="count" class="muted"></span></h2><button class="secondary" id="refresh">刷新</button></div>
 <div id="pending"><p class="muted">加载中…</p></div>
+</div>
+<div class="card">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">操作审计</h2><button class="secondary" id="refreshAudit">刷新</button></div>
+<div id="audit"><p class="muted">加载中…</p></div>
 </div>
 <p><a href="/">← 返回问答页</a></p>
 </div>
@@ -836,6 +950,22 @@ a{color:#4f46e5}
         </div>`).join("") : "<p class='muted'>暂无待审核记录。</p>";
     } catch (error) { $("pending").innerHTML = "<p class='muted'>" + esc(error.message) + "</p>"; }
   }
+  function auditText(item) {
+    const labels = {import:"导入", review:"审核", admin_denied:"拒绝访问"};
+    const action = labels[item.action] || item.action || "操作";
+    const detail = item.detail || {};
+    let extra = "";
+    if (item.action === "import") extra = `收到 ${detail.received || 0}，暂存 ${detail.accepted || 0}`;
+    else if (item.action === "review") extra = `${detail.action === "approve" ? "通过" : "拒绝"} ${detail.id || ""}`;
+    else if (item.action === "admin_denied") extra = detail.path || "未授权";
+    return `<div class="audit-item"><span class="audit-action">${esc(action)}</span><span>${esc(extra)}<br><span class="muted">${esc(item.client || "system")}</span></span><span class="audit-time">${esc(item.at || "")}</span></div>`;
+  }
+  async function loadAudit() {
+    try {
+      const data = await api("/api/admin/audit");
+      $("audit").innerHTML = data.items.length ? data.items.map(auditText).join("") : "<p class='muted'>暂无操作记录。</p>";
+    } catch (error) { $("audit").innerHTML = "<p class='muted'>" + esc(error.message) + "</p>"; }
+  }
   $("import").addEventListener("click", async () => {
     $("import").disabled = true;
     try {
@@ -846,7 +976,8 @@ a{color:#4f46e5}
     } catch (error) { $("importResult").hidden = false; $("importResult").textContent = error.message; }
     finally { $("import").disabled = false; }
   });
-  $("refresh").addEventListener("click", load);
+  $("refresh").addEventListener("click", () => { load(); loadAudit(); });
+  $("refreshAudit").addEventListener("click", loadAudit);
   $("pending").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-action]");
     if (!button) return;
@@ -859,6 +990,7 @@ a{color:#4f46e5}
     } catch (error) { alert(error.message); button.disabled = false; }
   });
   load();
+  loadAudit();
 })();
 </script>
 </body></html>
@@ -873,4 +1005,6 @@ def admin_page() -> str:
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=7860)
+    host = os.environ.get("FAQ_HOST", "127.0.0.1")
+    port = int(os.environ.get("FAQ_PORT", "7860"))
+    uvicorn.run(app, host=host, port=port)

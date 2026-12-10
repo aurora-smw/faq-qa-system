@@ -13,3 +13,4 @@ write-test.txt
 write_probe.txt
 temp-copy-target.bin
 data/pending_faqs.json
+data/admin_audit.jsonl

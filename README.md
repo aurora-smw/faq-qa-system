@@ -33,11 +33,18 @@ GitHub 同类校园 FAQ、轻量检索与 RAG 项目的对比、可借鉴点和�
 ```text
 faq-qa-system/
 ├─ app.py                      # 命令行演示入口
-├─ web_demo.py                 # FastAPI Web演示入口（含 SSE、反馈、后台管理）
+├─ web_demo.py                 # FastAPI Web演示入口（含 SSE、反馈、后台管理、PWA 路由）
 ├─ configure_ai.ps1            # 本地隐藏输入 DeepSeek Key 并重启
+├─ Dockerfile                  # 容器镜像
+├─ docker-compose.yml          # 一键启动 Compose 配置
+├─ .dockerignore
+├─ LICENSE                     # MIT License
 ├─ web_static/
 │  ├─ app.css                  # 玻璃拟态三栏页面样式
-│  └─ app.js                   # 聊天、主题切换、候选区、评估面板交互
+│  ├─ app.js                   # 聊天、主题切换、候选区、评估面板交互
+│  ├─ manifest.webmanifest     # PWA 清单
+│  ├─ sw.js                    # Service Worker 应用壳缓存
+│  └─ icons/                   # PWA 192/512/180 图标
 ├─ evaluate.py                 # 数据规模与留一法评估脚本
 ├─ tools/
 │  └─ build_eval_dashboard.py  # 生成评估面板数据
@@ -49,6 +56,7 @@ faq-qa-system/
 │  ├─ test_normalizer.py       # 查询归一化与别名规则测试
 │  ├─ test_memory_feedback.py  # 多轮上下文、提示词与反馈测试
 │  ├─ test_guardrails.py       # 隐私、注入、超范围护栏测试
+│  ├─ test_admin.py            # 导入去重与管理审计测试
 │  └─ test_llm.py              # 可选模型适配与回退测试
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
@@ -102,7 +110,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏，共 24 项。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计，共 26 项。
 
 ### Web Demo
 
@@ -114,6 +122,21 @@ py -3 web_demo.py
 
 ```text
 http://127.0.0.1:7860/
+```
+
+安装为桌面/手机应用：用 Chrome 或 Edge 打开页面，地址栏“安装”即可；页面会通过 `/manifest.webmanifest` 与 `/sw.js` 注册 PWA。Service Worker 只缓存页面壳和图标，不缓存 `/api/` 问答接口。
+
+Docker 方式（需要本机已安装 Docker Desktop）：
+
+```bash
+docker compose up --build
+```
+
+容器内以 `0.0.0.0:7860` 启动；`.env` 不会进入镜像，可通过 Compose 环境变量注入。若只构建镜像：
+
+```bash
+docker build -t faq-qa-system .
+docker run --rm -p 7860:7860 faq-qa-system
 ```
 
 可测试的问题示例（也可以点击页面左侧主题分类与快捷问题）：
@@ -162,10 +185,16 @@ http://127.0.0.1:7860/
 | POST | `/api/admin/import` | body：`csv_text`；解析并写入待审核区 |
 | GET | `/api/admin/pending` | 返回待审核记录 |
 | POST | `/api/admin/review` | body：`id`、`action=approve/reject` |
+| GET | `/api/admin/audit` | 返回最近管理操作审计（需管理令牌时带 `X-Admin-Token`） |
+| GET | `/manifest.webmanifest` | PWA 清单 |
+| GET | `/sw.js` | Service Worker |
+| GET | `/icons/{name}` | PWA 图标（192/512/180） |
 
 反馈默认写入 `data/feedback.jsonl`，可用环境变量 `FAQ_FEEDBACK_PATH` 指向其他位置；该文件不进入 Git。
 
 后台导入先写入 `data/pending_faqs.json`，审核通过才追加到 FAQ CSV 并重建检索索引；可设置 `FAQ_ADMIN_TOKEN`，并在请求头携带 `X-Admin-Token`。默认是本地课程演示，不开启鉴权；公网部署前必须加鉴权。
+
+管理操作会追加到 `data/admin_audit.jsonl`（导入、审核、未授权访问；不记录 Token），`/admin` 页面底部可直接查看最近记录。该文件与待审核、反馈文件一样不进入 Git 和提交包。
 
 ### 护栏
 
@@ -260,8 +289,19 @@ py -3 web_demo.py
 - 模型只接收问题、检索答案和 Top-3 候选文本，不接收整份知识库。
 - 接口超时默认 8 秒，失败时保留原答案并提示已回退。
 
+### P2：部署与工程化
+
+混合检索、Docker/PWA、管理审计和 License 的评估与取舍见 [docs/p2-evaluation.md](docs/p2-evaluation.md)。
+
+- 混合检索对比：字符 + IDF 当前 Top-1 81.17%；双字 IDF 81.43%、BM25 81.17%，提升不足 1 条样本，暂不替换生产检索器。
+- Docker：`Dockerfile` + `docker-compose.yml`，容器内监听 `0.0.0.0:7860`，带健康检查。
+- PWA：manifest、Service Worker、192/512/180 图标；可安装为独立窗口。
+- 审计：`data/admin_audit.jsonl` 记录导入/审核/未授权访问，不记录 Token。
+- License：MIT。
+
 ### 后续增强方向
 
+- 当 FAQ 超过 500 条或别名 Top-1 成为瓶颈时，再切换双字/混合检索并用同一留一法复测
 - 对比轻量方法与深度学习方法
 - 进一步补充错误案例分析和答辩演示流程
 - 后续再升级为 Sentence-BERT 版本
@@ -309,4 +349,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果面板、三栏玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）与 P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）已实现；24 项单元测试通过。P2 的混合检索、Docker/PWA、登录审计等留作后续扩展，评估面板中的混合检索指标来自离线实验，不代表当前线上默认启用了 BM25/embedding。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；26 项单元测试通过。混合检索目前只做离线对比，线上仍默认字符 + IDF，评估面板中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。

@@ -1,0 +1,10 @@
+services:
+  faq:
+    build: .
+    ports:
+      - "7860:7860"
+    environment:
+      FAQ_HOST: "0.0.0.0"
+      FAQ_PORT: "7860"
+      FAQ_ADMIN_TOKEN: "${FAQ_ADMIN_TOKEN:-}"
+    restart: unless-stopped
