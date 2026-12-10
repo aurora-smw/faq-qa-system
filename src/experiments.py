@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from src.data_utils import expand_questions
-from src.retriever import FAQRetriever
+from src.retriever import FAQRetriever, STOPWORDS
 
 
 def build_eval_samples(df: pd.DataFrame) -> List[Dict]:
@@ -64,6 +64,8 @@ class VariantRetriever:
 
     def tokenize(self, text: str) -> List[str]:
         clean = "".join(ch for ch in text.strip().lower() if not ch.isspace())
+        for word in STOPWORDS:
+            clean = clean.replace(word, "")
         if self.strategy in {"char_bigram_idf"}:
             return list(clean) + ["b:" + clean[i:i + 2] for i in range(len(clean) - 1)]
         return list(clean)
@@ -225,5 +227,5 @@ def build_dashboard_payload(df: pd.DataFrame) -> Dict:
         "alias": alias,
         "confidence_buckets": buckets,
         "methods": methods,
-        "method_note": "同一份数据、同一套留一法口径；排除当前查询本身，并按 FAQ 去重后取 Top-3。",
+        "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。",
     }

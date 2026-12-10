@@ -6,8 +6,11 @@
 - `web_demo.py`：App式 FastAPI Web Demo
 - `evaluate.py`：FAQ 数据统计与留一法准确率评估
 - `src/data_utils.py`：FAQ 数据加载与别名扩展
-- `src/retriever.py`：字符级 IDF 加权检索器
+- `src/retriever.py`：停用词过滤 + 字符级 IDF 加权检索器
+- `src/experiments.py`：检索方案对比与评估指标
+- `tools/build_eval_dashboard.py`：生成 `data/eval_dashboard.json`
 - `data/faq_knowledge_base.csv`：校园教务 FAQ 知识库
+- `data/eval_dashboard.json`：页面“效果评估”面板数据
 - `web_static/app.css`、`web_static/app.js`：Web Demo 前端资源
 
 ## 二、项目文档
@@ -55,8 +58,8 @@ FAQ-defense-final-submission.pptx
 - FAQ 知识库共 95 条标准 FAQ
 - 展开后共 377 条检索问题样本
 - 其中包含 282 条别名问法
-- 留一法评估：Top-1 71.62%，Top-3 86.74%，MRR 0.7838
-- 标准问法 Top-1 83.16%，别名问法 Top-1 67.73%
+- 留一法评估：Top-1 79.84%，Top-3 94.96%，MRR 0.8643
+- 标准问法 Top-1 92.63%，别名问法 Top-1 75.53%
 - 首页访问 HTTP 200
 - API 返回 `OK=True`，候选数为 3，候选按 FAQ 去重
 - `/api/metrics` 返回四种方案、置信度分桶和标准/别名对比

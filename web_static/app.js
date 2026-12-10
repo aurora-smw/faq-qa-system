@@ -75,7 +75,7 @@
   function lineChart(methods) {
     const width = 640;
     const height = 258;
-    const pad = { left: 36, right: 22, top: 24, bottom: 36 };
+    const pad = { left: 52, right: 22, top: 24, bottom: 36 };
     const innerW = width - pad.left - pad.right;
     const innerH = height - pad.top - pad.bottom;
     const yMin = 0;
@@ -91,10 +91,16 @@
     const top3Points = methods.map((item, index) => `${x(index)},${y(item.top3)}`).join(" ");
     const dots = methods.map((item, index) => {
       const x1 = x(index);
-      return `<circle cx="${x1}" cy="${y(item.top1)}" r="4" fill="#6d5bd0" stroke="#fff" stroke-width="2"></circle>
-        <circle cx="${x1}" cy="${y(item.top3)}" r="4" fill="#18a77a" stroke="#fff" stroke-width="2"></circle>
-        <text class="chart-value" x="${x1}" y="${y(item.top1) - 9}" text-anchor="middle">${pct(item.top1)}</text>
-        <text class="chart-value alt" x="${x1}" y="${y(item.top3) - 9}" text-anchor="middle">${pct(item.top3)}</text>`;
+      const anchor = index === 0 ? "start" : "middle";
+      const labelX = index === 0 ? x1 + 6 : x1;
+      const top1Y = y(item.top1);
+      const top3Y = y(item.top3);
+      const top1LabelY = top1Y < pad.top + 16 ? top1Y + 17 : top1Y - 9;
+      const top3LabelY = top3Y < pad.top + 16 ? top3Y + 17 : top3Y - 9;
+      return `<circle cx="${x1}" cy="${top1Y}" r="4" fill="#6d5bd0" stroke="#fff" stroke-width="2"></circle>
+        <circle cx="${x1}" cy="${top3Y}" r="4" fill="#18a77a" stroke="#fff" stroke-width="2"></circle>
+        <text class="chart-value" x="${labelX}" y="${top1LabelY}" text-anchor="${anchor}">${pct(item.top1)}</text>
+        <text class="chart-value alt" x="${labelX}" y="${top3LabelY}" text-anchor="${anchor}">${pct(item.top3)}</text>`;
     }).join("");
     const labels = methods.map((item, index) => `<text class="chart-method" x="${x(index)}" y="${height - 12}" text-anchor="middle">${escapeHtml(shortMethod(item.name))}</text>`).join("");
     return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="不同检索方案的 Top-1 与 Top-3 对比曲线">
