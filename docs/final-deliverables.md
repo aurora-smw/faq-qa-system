@@ -98,7 +98,7 @@ http://127.0.0.1:7860/
 临时公网地址（localhost.run，可能轮换）：
 
 ```text
-https://5bbbf9c1759e02.app.lhr.life
+https://9bd941c0dcf982.app.lhr.life
 ```
 
 公网链接为临时 localhost.run 隧道，电脑关机或隧道关闭后会失效，域名也可能轮换。
