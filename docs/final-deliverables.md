@@ -12,6 +12,7 @@
 - `data/faq_knowledge_base.csv`：校园教务 FAQ 知识库
 - `data/eval_dashboard.json`：页面“效果评估”面板数据
 - `web_static/app.css`、`web_static/app.js`：Web Demo 前端资源
+- `tests/test_retriever.py`：检索器单元测试（精确命中、改写、Top-3 去重、停用词、低置信度）
 
 ## 二、项目文档
 
@@ -66,6 +67,7 @@ FAQ-defense-final-submission.pptx
 - App式 Web Demo 已启动并完成桌面端、移动端截图验证
 - 页面内置“效果评估”面板，桌面端与移动端均无横向溢出
 - PPT 可被 `python-pptx` 打开，共 10 页
+- `tests/test_retriever.py` 5 项单元测试全部通过
 
 ## 六、当前运行方式
 

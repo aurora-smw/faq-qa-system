@@ -38,6 +38,8 @@ faq-qa-system/
 │  └─ build_eval_dashboard.py  # 生成评估面板数据
 ├─ requirements.txt            # 依赖列表
 ├─ README.md                   # 项目说明
+├─ tests/
+│  └─ test_retriever.py        # 检索器单元测试
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
 │  └─ eval_dashboard.json      # 评估面板数据
@@ -78,6 +80,14 @@ py -3 app.py
 ```bash
 py -3 evaluate.py
 ```
+
+### 单元测试
+
+```bash
+py -3 -m unittest discover -s tests -v
+```
+
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度。
 
 ### Web Demo
 
