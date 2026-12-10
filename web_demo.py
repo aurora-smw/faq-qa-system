@@ -1,4 +1,5 @@
 import json
+import os
 from html import escape
 from pathlib import Path
 from typing import List
@@ -14,6 +15,25 @@ from src.retriever import FAQRetriever
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "faq_knowledge_base.csv"
 WEB_DIR = BASE_DIR / "web_static"
+
+
+def load_local_env() -> None:
+    """Load simple KEY=VALUE lines from .env without extra dependencies."""
+    env_path = BASE_DIR / ".env"
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip().lstrip("\ufeff")
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and not os.environ.get(key):
+            os.environ[key] = value
+
+
+load_local_env()
 
 _df = load_faq(DATA_PATH)
 _items = expand_questions(_df)

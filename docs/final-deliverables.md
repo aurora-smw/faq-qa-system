@@ -81,6 +81,14 @@ cd C:\Users\SMW\faq-qa-system-fixed
 py -3 web_demo.py
 ```
 
+如需启用可选 AI 增强，在项目目录运行：
+
+```powershell
+.\configure_ai.ps1
+```
+
+脚本会隐藏输入 Key、写入本地 `.env`、重启 Demo 并打开页面；`.env` 不进入 Git 或提交包。
+
 打开：
 
 ```text
