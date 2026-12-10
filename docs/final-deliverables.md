@@ -78,10 +78,10 @@ http://127.0.0.1:7860/
 临时公网地址：
 
 ```text
-https://f15f827e1db52509-180-213-159-132.serveousercontent.com
+https://7a5927a9557d93.app.lhr.life
 ```
 
-公网链接为临时 Serveo 隧道，电脑关机或隧道关闭后会失效。
+公网链接为临时 localhost.run 隧道，电脑关机或隧道关闭后会失效，域名也可能轮换。
 
 ## 七、仓库链接
 
