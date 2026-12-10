@@ -8,11 +8,14 @@
 - `src/data_utils.py`：FAQ 数据加载与别名扩展
 - `src/retriever.py`：停用词过滤 + 字符级 IDF 加权检索器
 - `src/experiments.py`：检索方案对比与评估指标
+- `src/llm.py`：可选 OpenAI 兼容模型适配、提示词构造与失败回退
 - `tools/build_eval_dashboard.py`：生成 `data/eval_dashboard.json`
 - `data/faq_knowledge_base.csv`：校园教务 FAQ 知识库
 - `data/eval_dashboard.json`：页面“效果评估”面板数据
 - `web_static/app.css`、`web_static/app.js`：Web Demo 前端资源
+- `.env.example`：可选模型配置示例（不含真实 Key）
 - `tests/test_retriever.py`：检索器单元测试（精确命中、改写、Top-3 去重、停用词、低置信度）
+- `tests/test_llm.py`：模型适配、提示词上下文与无 Key 回退测试
 
 ## 二、项目文档
 
@@ -66,8 +69,10 @@ FAQ-defense-final-submission.pptx
 - `/api/metrics` 返回四种方案、置信度分桶和标准/别名对比
 - App式 Web Demo 已启动并完成桌面端、移动端截图验证
 - 页面内置“效果评估”面板，桌面端与移动端均无横向溢出
+- 页面顶部提供“AI 增强”开关：未配置 Key 时禁用，配置后才会调用模型；模型失败自动回退
+- 可选模型接入已用本地 OpenAI 兼容 mock 端到端验证：`ai_used=True`、`answer_origin=model`，来源显示“AI 润色”
 - PPT 可被 `python-pptx` 打开，共 10 页
-- `tests/test_retriever.py` 5 项单元测试全部通过
+- 7 项单元测试全部通过（检索器 5 项 + 模型适配 2 项）
 
 ## 六、当前运行方式
 
@@ -82,10 +87,10 @@ py -3 web_demo.py
 http://127.0.0.1:7860/
 ```
 
-临时公网地址：
+临时公网地址（localhost.run，可能轮换）：
 
 ```text
-https://0b43c4146bc4ba.app.lhr.life
+https://5bbbf9c1759e02.app.lhr.life
 ```
 
 公网链接为临时 localhost.run 隧道，电脑关机或隧道关闭后会失效，域名也可能轮换。

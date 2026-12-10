@@ -520,6 +520,49 @@ a:focus-visible {
   background: rgba(255, 241, 242, .86);
 }
 
+.ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(5, 150, 105, .22);
+  border-radius: 10px;
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(236, 253, 245, .76);
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease, background .2s ease, transform .2s ease;
+}
+
+.ai-btn:hover:not(:disabled) {
+  color: #065f46;
+  border-color: rgba(5, 150, 105, .42);
+  background: #ecfdf5;
+  transform: translateY(-1px);
+}
+
+.ai-btn.is-on {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #059669, #0d9488);
+  box-shadow: 0 8px 20px rgba(5, 150, 105, .24);
+}
+
+.ai-btn.is-unavailable {
+  color: #94a3b8;
+  border-color: rgba(203, 213, 225, .8);
+  background: rgba(248, 250, 252, .72);
+  cursor: help;
+  opacity: .76;
+}
+
+.ai-btn-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
 .metrics-btn {
   display: inline-flex;
   align-items: center;
@@ -2105,6 +2148,10 @@ body.metrics-open { overflow: hidden; }
   .assistant-avatar { width: 34px; height: 34px; border-radius: 11px; }
   .assistant-title h1 { font-size: 13.5px; }
   .assistant-title p { font-size: 10px; }
+  .ai-btn { width: 32px; padding: 0; justify-content: center; }
+  .ai-btn-label { display: none; }
+  .ai-btn-icon { display: none; }
+  .ai-btn::before { content: "AI"; font-size: 10px; font-weight: 800; letter-spacing: -.02em; }
   .metrics-btn { width: 32px; padding: 0; justify-content: center; }
   .metrics-btn-label { display: none; }
   .metrics-btn-icon { font-size: 15px; }
