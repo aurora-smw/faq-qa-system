@@ -753,16 +753,33 @@ a:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  animation: messageIn .34s cubic-bezier(.22, 1, .36, 1) both;
-}
-
-@keyframes messageIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  animation: assistantMessageIn .46s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 .message.user {
   flex-direction: row-reverse;
+  animation-name: userMessageIn;
+}
+
+@keyframes userMessageIn {
+  from { opacity: 0; transform: translate3d(16px, 7px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes assistantMessageIn {
+  from { opacity: 0; transform: translate3d(0, 13px, 0) scale(.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.message .assistant-avatar,
+.message .user-avatar {
+  animation: avatarPop .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes avatarPop {
+  0% { opacity: 0; transform: scale(.72); }
+  65% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .message-body {
@@ -996,12 +1013,82 @@ a:focus-visible {
 }
 
 .loading-bubble {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 9px;
   min-height: 50px;
+  overflow: hidden;
   color: var(--muted);
   font-size: 12px;
+  background: linear-gradient(110deg, rgba(255, 255, 255, .94), rgba(238, 242, 255, .84), rgba(255, 255, 255, .94));
+}
+
+.loading-bubble::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: translateX(-110%);
+  background: linear-gradient(100deg, transparent 20%, rgba(165, 180, 252, .22) 48%, transparent 76%);
+  animation: thinkingSweep 2.1s ease-in-out infinite;
+}
+
+.loading-bubble > * { position: relative; z-index: 1; }
+
+.thinking-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.thinking-text {
+  width: fit-content;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  background: linear-gradient(90deg, #4f46e5, #a855f7, #4f46e5);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinkingText 2.2s linear infinite;
+}
+
+.thinking-sub {
+  color: #94a3b8;
+  font-size: 10px;
+  letter-spacing: .02em;
+}
+
+.assistant-avatar.is-thinking {
+  animation: avatarPop .5s cubic-bezier(.22, 1, .36, 1) both,
+             thinkingPulse 1.8s ease-in-out .35s infinite;
+}
+
+@keyframes thinkingSweep {
+  0% { transform: translateX(-110%); }
+  55%, 100% { transform: translateX(110%); }
+}
+
+@keyframes thinkingText {
+  to { background-position: -220% 0; }
+}
+
+@keyframes thinkingPulse {
+  0%, 100% { box-shadow: 0 10px 22px rgba(5, 150, 105, .24); }
+  50% { box-shadow: 0 0 0 6px rgba(52, 211, 153, .12), 0 12px 26px rgba(5, 150, 105, .32); }
+}
+
+.assistant-bubble.result-enter {
+  animation: answerReveal .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes answerReveal {
+  from { opacity: .35; transform: translateY(7px); filter: blur(1.2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
 .typing-dots {
@@ -1324,6 +1411,13 @@ a:focus-visible {
   cursor: pointer;
   background: rgba(255, 255, 255, .58);
   transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  animation: candidateIn .48s cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes candidateIn {
+  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .candidate-card:hover {
