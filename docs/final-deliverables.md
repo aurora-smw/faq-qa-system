@@ -75,7 +75,13 @@ py -3 web_demo.py
 http://127.0.0.1:7860/
 ```
 
-公网链接为临时 Cloudflare 隧道，电脑关机或隧道关闭后会失效。
+临时公网地址：
+
+```text
+https://f15f827e1db52509-180-213-159-132.serveousercontent.com
+```
+
+公网链接为临时 Serveo 隧道，电脑关机或隧道关闭后会失效。
 
 ## 七、仓库链接
 
