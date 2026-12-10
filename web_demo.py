@@ -23,6 +23,11 @@ FAQ_COUNT = len(_df)
 SAMPLE_COUNT = len(_items)
 ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 
+DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
+_dashboard = {}
+if DASHBOARD_PATH.exists():
+    _dashboard = json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
+
 TOPIC_GROUPS = [
     {
         "key": "study",
@@ -234,6 +239,9 @@ def render_page() -> str:
               </div>
               <div class="header-actions">
                 <span class="online-pill"><span class="dot"></span>知识库在线</span>
+                <button id="metricsBtn" class="metrics-btn" type="button" aria-haspopup="dialog">
+                  <span class="metrics-btn-icon">▥</span><span class="metrics-btn-label">效果评估</span>
+                </button>
                 <button id="clearChatBtn" class="clear-chat-btn" type="button">清除对话</button>
               </div>
             </header>
@@ -282,6 +290,23 @@ def render_page() -> str:
           </aside>
         </div>
 
+        <div id="metricsModal" class="metrics-modal" aria-hidden="true">
+          <div class="metrics-backdrop" data-close-metrics></div>
+          <section class="metrics-dialog glass" role="dialog" aria-modal="true" aria-labelledby="metricsTitle">
+            <header class="metrics-head">
+              <div>
+                <span class="eyebrow">Offline Evaluation</span>
+                <h2 id="metricsTitle">检索效果评估</h2>
+                <p>留一法评估 · 同一份数据比较不同检索方案</p>
+              </div>
+              <button id="metricsClose" class="metrics-close" type="button" aria-label="关闭评估面板">×</button>
+            </header>
+            <div id="metricsBody" class="metrics-body">
+              <div class="metrics-loading">正在加载评估结果…</div>
+            </div>
+          </section>
+        </div>
+
         <div id="toast" class="toast" role="status"></div>
         <script>window.FAQ_TOPICS = {topic_json};</script>
         <script>{page_js}</script>
@@ -314,6 +339,18 @@ def ask(question: str = "") -> HTMLResponse:
 @app.get("/api/ask")
 def api_ask(question: str = "") -> JSONResponse:
     return JSONResponse(ask_payload(question))
+
+
+@app.get("/api/metrics")
+def api_metrics() -> JSONResponse:
+    if not _dashboard:
+        return JSONResponse({
+            "ok": False,
+            "message": "评估数据尚未生成，请先运行 tools/build_eval_dashboard.py。",
+        })
+    payload = {"ok": True}
+    payload.update(_dashboard)
+    return JSONResponse(payload)
 
 
 if __name__ == "__main__":

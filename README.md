@@ -13,13 +13,14 @@
 - 轻量级FAQ检索模块
 - 命令行交互Demo
 - 基于 FastAPI 的三栏玻璃拟态 Web Demo
+- 内置“效果评估”面板：方案对比曲线、标准/别名对比、置信度分桶
 - 大作业实施建议、报告材料与答辩 PPT 文案
 
 ## 在线访问
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
 - Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
-- 在线演示（临时 localhost.run 隧道）：<https://7a5927a9557d93.app.lhr.life>
+- 在线演示（临时 localhost.run 隧道）：<https://b47cd14f2619f8.app.lhr.life>
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
@@ -31,12 +32,15 @@ faq-qa-system/
 ├─ web_demo.py                 # FastAPI Web演示入口
 ├─ web_static/
 │  ├─ app.css                  # 玻璃拟态三栏页面样式
-│  └─ app.js                   # 聊天、主题切换、候选区交互
-├─ evaluate.py                 # 数据规模统计脚本
+│  └─ app.js                   # 聊天、主题切换、候选区、评估面板交互
+├─ evaluate.py                 # 数据规模与留一法评估脚本
+├─ tools/
+│  └─ build_eval_dashboard.py  # 生成评估面板数据
 ├─ requirements.txt            # 依赖列表
 ├─ README.md                   # 项目说明
 ├─ data/
-│  └─ faq_knowledge_base.csv   # FAQ知识库
+│  ├─ faq_knowledge_base.csv   # FAQ知识库
+│  └─ eval_dashboard.json      # 评估面板数据
 ├─ docs/
 │  ├─ task-book.md
 │  ├─ report-template.md
@@ -47,6 +51,7 @@ faq-qa-system/
 └─ src/
    ├─ __init__.py
    ├─ data_utils.py            # 数据加载与扩展
+   ├─ experiments.py           # 检索方案对比实验
    └─ retriever.py             # 轻量FAQ检索器
 ```
 
@@ -124,14 +129,16 @@ http://127.0.0.1:7860/
 - 加入基础拒答阈值
 - 使用 FastAPI + HTML/CSS/JavaScript 提供 App 式单页交互界面
 - 提供 6 个主题分类、60 个快捷问题和对话式答案展示
+- 内置“效果评估”面板，可查看留一法指标、方案对比曲线、标准/别名对比和置信度分桶
 
 ### 当前已验证内容
 
-- FAQ知识库已扩展到80条标准FAQ
-- 评估脚本已成功输出统计信息：80条FAQ、316个展开检索样本、236个别名问法
+- FAQ知识库已扩展到95条标准FAQ
+- 评估脚本已成功输出统计信息：95条FAQ、377个展开检索样本、282个别名问法
 - 命令行Demo已成功启动并退出
 - 检索器已成功完成多次真实问答匹配
-- 三栏玻璃拟态 Web Demo 已启动并验证可访问，支持主题切换、快捷问题、聊天式问答和独立 Top-3 候选解释
+- 三栏玻璃拟态 Web Demo 已启动并验证可访问，支持主题切换、快捷问题、聊天式问答、独立 Top-3 候选解释和效果评估面板
+- 60个主题快捷问题均能在知识库中找到对应标准 FAQ，无低于 0.45 阈值的悬空问题
 
 ### 检索效果（留一法）
 
@@ -139,10 +146,23 @@ http://127.0.0.1:7860/
 
 | 指标 | 全部样本 | 标准问法 | 别名问法 |
 | --- | ---: | ---: | ---: |
-| 样本数 | 316 | 80 | 236 |
-| Top-1 准确率 | 71.20% | 88.75% | 65.25% |
-| Top-3 准确率 | 87.34% | 97.50% | 83.90% |
-| MRR | 0.7848 | 0.9250 | 0.7373 |
+| 样本数 | 377 | 95 | 282 |
+| Top-1 准确率 | 71.62% | 83.16% | 67.73% |
+| Top-3 准确率 | 86.74% | 95.79% | 83.69% |
+| MRR | 0.7838 | 0.8895 | 0.7482 |
+
+### 评估面板
+
+点击页面顶部“效果评估”按钮，或直接访问 `http://127.0.0.1:7860/?metrics=1`，可打开评估面板。面板由 `tools/build_eval_dashboard.py` 生成 `data/eval_dashboard.json`，前端读取后绘制：
+
+- 字符计数、字符+IDF（当前方案）、字符+双字 IDF、字符+BM25 四种方案的 Top-1/Top-3 曲线
+- 标准问法 vs 别名问法的 Top-1/Top-3/MRR 对比
+- 高/中/低置信度分桶命中率
+- 每种方案的指标明细
+
+![效果评估面板](docs/eval-preview.png)
+
+> 说明：本项目是轻量检索系统，不是训练式模型，因此展示的是离线检索指标曲线，不是 loss/epoch 训练曲线。
 
 ### 后续增强方向
 
@@ -191,4 +211,4 @@ http://127.0.0.1:7860/
 
 ## 9. 当前状态
 
-目前项目已完成轻量版骨架、80条FAQ知识库、316个检索样本、评估脚本、三栏玻璃拟态 FastAPI Web Demo、6类主题与60个快捷问题，以及报告/PPT草稿。
+目前项目已完成轻量版骨架、95条FAQ知识库、377个检索样本、评估脚本与效果面板、三栏玻璃拟态 FastAPI Web Demo、6类主题与60个快捷问题，以及报告/PPT/提交材料。
