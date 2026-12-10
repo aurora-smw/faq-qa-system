@@ -111,9 +111,9 @@ expanded_question_count: 377
 alias_count: 282
 eval_sample_count: 377
 eval_method: leave-one-out
-top1_accuracy: 0.7162
-top3_accuracy: 0.8674
-mrr: 0.7838
+top1_accuracy: 0.7984
+top3_accuracy: 0.9496
+mrr: 0.8643
 ```
 
 Web Demo：

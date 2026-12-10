@@ -4,6 +4,13 @@ from math import log, sqrt
 from typing import Dict, List, Optional, Sequence
 
 
+STOPWORDS = (
+    "如何", "怎么", "怎样", "哪里", "在哪", "什么", "哪些", "可以", "需要",
+    "操作", "流程", "办理", "申请", "查询", "材料", "请问", "一下", "告诉",
+    "我", "的", "了", "吗", "呢", "呀", "啊",
+)
+
+
 @dataclass
 class SearchResult:
     faq_id: int
@@ -22,8 +29,10 @@ class FAQRetriever:
 
     @staticmethod
     def tokenize(text: str) -> List[str]:
-        clean = text.strip().lower()
-        return [ch for ch in clean if not ch.isspace()]
+        clean = "".join(ch for ch in text.strip().lower() if not ch.isspace())
+        for word in STOPWORDS:
+            clean = clean.replace(word, "")
+        return list(clean)
 
     @classmethod
     def vectorize(cls, text: str) -> Counter:

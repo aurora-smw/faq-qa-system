@@ -24,9 +24,15 @@ SAMPLE_COUNT = len(_items)
 ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 
 DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
-_dashboard = {}
-if DASHBOARD_PATH.exists():
-    _dashboard = json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
+
+
+def _load_dashboard() -> dict:
+    if not DASHBOARD_PATH.exists():
+        return {}
+    try:
+        return json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 TOPIC_GROUPS = [
     {
@@ -343,13 +349,14 @@ def api_ask(question: str = "") -> JSONResponse:
 
 @app.get("/api/metrics")
 def api_metrics() -> JSONResponse:
-    if not _dashboard:
+    dashboard = _load_dashboard()
+    if not dashboard:
         return JSONResponse({
             "ok": False,
             "message": "评估数据尚未生成，请先运行 tools/build_eval_dashboard.py。",
         })
     payload = {"ok": True}
-    payload.update(_dashboard)
+    payload.update(dashboard)
     return JSONResponse(payload)
 
 
