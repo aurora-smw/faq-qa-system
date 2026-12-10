@@ -1,17 +1,22 @@
+import asyncio
+import csv
+import io
 import json
 import os
 import threading
+import uuid
 from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import List
 from urllib.parse import quote
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from src.data_utils import expand_questions, load_faq
+from src.guardrails import inspect_question
 from src.llm import generate_answer as generate_ai_answer, get_ai_config
 from src.retriever import FAQRetriever
 
@@ -50,6 +55,8 @@ ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
 FEEDBACK_PATH = Path(os.environ.get("FAQ_FEEDBACK_PATH") or (BASE_DIR / "data" / "feedback.jsonl"))
 FEEDBACK_LOCK = threading.Lock()
+PENDING_PATH = BASE_DIR / "data" / "pending_faqs.json"
+ADMIN_TOKEN = os.environ.get("FAQ_ADMIN_TOKEN", "")
 
 
 def _load_dashboard() -> dict:
@@ -166,6 +173,15 @@ class FeedbackRequest(BaseModel):
     ai_used: bool = False
 
 
+class ImportRequest(BaseModel):
+    csv_text: str = ""
+
+
+class ReviewRequest(BaseModel):
+    id: str = ""
+    action: str = "approve"
+
+
 def _clean_history(history: List[dict]) -> List[dict]:
     cleaned: List[dict] = []
     for item in (history or [])[-6:]:
@@ -184,6 +200,117 @@ def read_asset(name: str) -> str:
     if not path.exists():
         return ""
     return path.read_text(encoding="utf-8")
+
+
+def _load_pending() -> List[dict]:
+    if not PENDING_PATH.exists():
+        return []
+    try:
+        data = json.loads(PENDING_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [item for item in data if isinstance(item, dict)]
+
+
+def _save_pending(items: List[dict]) -> None:
+    PENDING_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PENDING_PATH.write_text(
+        json.dumps(items, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _check_admin(request: Request) -> bool:
+    if not ADMIN_TOKEN:
+        return True
+    return request.headers.get("x-admin-token", "") == ADMIN_TOKEN
+
+
+def _reload_index() -> None:
+    global _df, _items, _retriever, FAQ_COUNT, SAMPLE_COUNT, ALIAS_COUNT
+    _df = load_faq(DATA_PATH)
+    _items = expand_questions(_df)
+    _retriever = FAQRetriever()
+    _retriever.build_index(_items)
+    FAQ_COUNT = len(_df)
+    SAMPLE_COUNT = len(_items)
+    ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
+
+
+def _import_csv(csv_text: str) -> dict:
+    raw = str(csv_text or "").lstrip("\ufeff")
+    if not raw.strip():
+        return {"ok": False, "message": "CSV 内容为空。"}
+    reader = csv.DictReader(io.StringIO(raw))
+    if not reader.fieldnames:
+        return {"ok": False, "message": "没有识别到 CSV 表头。"}
+    field_map = {}
+    aliases = {
+        "question": "question", "问题": "question",
+        "answer": "answer", "答案": "answer",
+        "aliases": "aliases", "别名": "aliases", "扩展问法": "aliases",
+        "faq": "faq", "编号": "faq",
+    }
+    for field in reader.fieldnames:
+        key = str(field or "").strip().lower()
+        if key in aliases:
+            field_map[aliases[key]] = field
+    if "question" not in field_map or "answer" not in field_map:
+        return {"ok": False, "message": "CSV 至少需要 question/问题 和 answer/答案 两列。"}
+
+    rows = list(reader)
+    if len(rows) > 200:
+        return {"ok": False, "message": "一次最多导入 200 行，请拆分文件。"}
+
+    existing = {
+        str(value).strip().casefold()
+        for value in _df["question"].astype(str).tolist()
+        if str(value).strip()
+    }
+    pending = _load_pending()
+    existing_pending = {
+        str(item.get("question") or "").strip().casefold()
+        for item in pending
+    }
+    accepted, rejected, duplicates = [], [], []
+    seen = set()
+    for index, row in enumerate(rows, start=2):
+        question = str(row.get(field_map["question"]) or "").strip()
+        answer = str(row.get(field_map["answer"]) or "").strip()
+        alias_text = (
+            str(row.get(field_map.get("aliases", "")) or "").strip()
+            if field_map.get("aliases") else ""
+        )
+        key = question.casefold()
+        if not question or not answer:
+            rejected.append({"line": index, "reason": "问题或答案为空"})
+            continue
+        if len(question) > 200 or len(answer) > 2000 or len(alias_text) > 500:
+            rejected.append({"line": index, "reason": "字段超长"})
+            continue
+        if key in existing or key in existing_pending or key in seen:
+            duplicates.append({"line": index, "question": question})
+            continue
+        seen.add(key)
+        accepted.append({
+            "id": uuid.uuid4().hex[:10],
+            "question": question,
+            "answer": answer,
+            "aliases": alias_text,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+        })
+    if accepted:
+        _save_pending(pending + accepted)
+    return {
+        "ok": True,
+        "received": len(rows),
+        "accepted": len(accepted),
+        "duplicates": len(duplicates),
+        "rejected": len(rejected),
+        "duplicate_rows": duplicates[:20],
+        "rejected_rows": rejected[:20],
+        "pending_count": len(pending) + len(accepted),
+    }
 
 
 def confidence_label(score: float) -> str:
@@ -255,6 +382,25 @@ def _contextualize_question(question: str, history: List[dict]) -> str:
 
 
 def handle_ask(question: str, ai: int = 0, history: List[dict] = None) -> dict:
+    guard = inspect_question(question)
+    if not guard["allowed"]:
+        return {
+            "ok": False,
+            "question": str(question or "").strip(),
+            "answer": guard["reason"],
+            "answer_origin": "guardrail",
+            "ai_requested": bool(ai),
+            "ai_used": False,
+            "matched_question": "",
+            "score": 0.0,
+            "score_text": "0.0000",
+            "confidence": "低置信提示",
+            "level": "low",
+            "message": guard["reason"],
+            "blocked": True,
+            "guard_category": guard["category"],
+            "candidates": [],
+        }
     clean_history = _clean_history(history or [])
     retrieval_question = _contextualize_question(question, clean_history)
     payload = ask_payload(retrieval_question)
@@ -416,6 +562,7 @@ def render_page() -> str:
                 <textarea id="questionInput" rows="1" placeholder="输入你的校园问题，例如：成绩在哪里看？" autocomplete="off"></textarea>
                 <div class="composer-bottom">
                   <span class="composer-hint"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span>
+                  <button id="stopBtn" class="stop-btn" type="button" aria-label="停止生成" hidden>停止</button>
                   <button id="sendBtn" class="send-btn" type="submit" aria-label="发送问题">↑</button>
                 </div>
               </form>
@@ -503,6 +650,43 @@ def api_ask_post(request: AskRequest) -> JSONResponse:
     return JSONResponse(handle_ask(request.question, request.ai, request.history))
 
 
+def _sse_event(payload: dict) -> str:
+    return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+
+@app.post("/api/ask/stream")
+async def api_ask_stream(request: AskRequest, http_request: Request):
+    async def event_stream():
+        yield _sse_event({"type": "status", "message": "正在检索本地 FAQ…"})
+        payload = await asyncio.to_thread(
+            handle_ask, request.question, request.ai, request.history
+        )
+        if await http_request.is_disconnected():
+            return
+        meta = dict(payload)
+        meta["answer"] = ""
+        yield _sse_event({"type": "meta", "payload": meta})
+        answer = str(payload.get("answer") or "")
+        for index in range(0, len(answer), 2):
+            if await http_request.is_disconnected():
+                return
+            yield _sse_event({"type": "delta", "text": answer[index:index + 2]})
+            await asyncio.sleep(0.018)
+        if await http_request.is_disconnected():
+            return
+        yield _sse_event({"type": "done", "payload": payload})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @app.post("/api/feedback")
 def api_feedback(request: FeedbackRequest) -> JSONResponse:
     try:
@@ -528,6 +712,162 @@ def api_metrics() -> JSONResponse:
     payload.update(dashboard)
     payload["feedback"] = feedback_summary()
     return JSONResponse(payload)
+
+
+@app.post("/api/admin/import")
+def api_admin_import(request: ImportRequest, http_request: Request) -> JSONResponse:
+    if not _check_admin(http_request):
+        return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
+    return JSONResponse(_import_csv(request.csv_text))
+
+
+@app.get("/api/admin/pending")
+def api_admin_pending(http_request: Request) -> JSONResponse:
+    if not _check_admin(http_request):
+        return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
+    items = _load_pending()
+    return JSONResponse({"ok": True, "count": len(items), "items": items})
+
+
+@app.post("/api/admin/review")
+def api_admin_review(request: ReviewRequest, http_request: Request) -> JSONResponse:
+    if not _check_admin(http_request):
+        return JSONResponse({"ok": False, "message": "缺少管理令牌。"}, status_code=403)
+    if request.action not in {"approve", "reject"}:
+        return JSONResponse({"ok": False, "message": "action 只能是 approve 或 reject。"})
+    items = _load_pending()
+    target = next((item for item in items if item.get("id") == request.id), None)
+    if not target:
+        return JSONResponse({"ok": False, "message": "待审核记录不存在。"}, status_code=404)
+    if request.action == "approve":
+        question = str(target.get("question") or "").strip()
+        existing = {str(value).strip().casefold() for value in _df["question"].astype(str).tolist()}
+        if question.casefold() in existing:
+            return JSONResponse({"ok": False, "message": "该问题已存在，不能重复入库。"})
+        next_id = int(_df["faq"].max()) + 1
+        needs_newline = False
+        if DATA_PATH.exists() and DATA_PATH.stat().st_size:
+            with DATA_PATH.open("rb") as handle:
+                handle.seek(-1, os.SEEK_END)
+                needs_newline = handle.read(1) != b"\n"
+        with DATA_PATH.open("a", encoding="utf-8", newline="") as handle:
+            if needs_newline:
+                handle.write("\n")
+            writer = csv.writer(handle)
+            writer.writerow([
+                next_id,
+                question,
+                str(target.get("answer") or "").strip(),
+                str(target.get("aliases") or "").strip(),
+            ])
+        _reload_index()
+    items = [item for item in items if item.get("id") != request.id]
+    _save_pending(items)
+    return JSONResponse({
+        "ok": True,
+        "action": request.action,
+        "pending_count": len(items),
+        "faq_count": FAQ_COUNT,
+        "message": "已加入知识库，请重新运行 evaluate.py 更新评估面板。" if request.action == "approve" else "已拒绝该条导入。",
+    })
+
+
+ADMIN_HTML = r"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ 数据管理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px;background:#f3f6ff;color:#1f2937;font-family:"Inter","PingFang SC","Microsoft YaHei",sans-serif}
+.shell{max-width:980px;margin:0 auto}.card{padding:22px;border:1px solid #e4e9f7;border-radius:20px;background:#fff;box-shadow:0 16px 40px rgba(80,96,160,.10);margin-bottom:16px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 12px}p{color:#64748b;font-size:13px;line-height:1.7}
+textarea{width:100%;min-height:190px;padding:12px;border:1px solid #dbe3f3;border-radius:12px;font:12px/1.6 Consolas,monospace;resize:vertical}
+button{margin:8px 8px 0 0;padding:9px 14px;border:0;border-radius:10px;color:#fff;background:linear-gradient(135deg,#667eea,#764ba2);font:inherit;font-weight:700;cursor:pointer}
+button.secondary{background:#eef2ff;color:#4f46e5}button.danger{background:#fef2f2;color:#dc2626}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.muted{color:#94a3b8;font-size:12px}
+.pending{border:1px solid #e7ecf8;border-radius:14px;padding:12px;margin:10px 0;background:#fafbff}.pending strong{display:block;font-size:14px;margin-bottom:4px}.pending span{font-size:12px;color:#64748b;display:block;margin-bottom:6px}
+.status{font-size:13px;padding:10px 12px;border-radius:10px;background:#f8fafc;color:#475569;margin-top:10px;white-space:pre-wrap}
+a{color:#4f46e5}
+</style>
+</head>
+<body><div class="shell">
+<div class="card">
+<h1>FAQ 数据管理</h1>
+<p>导入 CSV 后先进入待审核区；审核通过才会写入 <code>data/faq_knowledge_base.csv</code> 并重建检索索引。本页是本地课程演示，默认不启用鉴权；如需公网使用，请设置 <code>FAQ_ADMIN_TOKEN</code> 并在请求头带 <code>X-Admin-Token</code>。</p>
+<label class="muted">管理令牌（设置了 FAQ_ADMIN_TOKEN 时填写）</label>
+<input id="token" placeholder="可选" style="display:block;width:100%;margin:6px 0 12px;padding:9px;border:1px solid #dbe3f3;border-radius:10px">
+<textarea id="csv" placeholder="question,answer,aliases&#10;如何打印成绩单？,在教务系统申请并到自助机打印。,成绩单打印;打印成绩"></textarea>
+<div class="row"><button id="import">解析并暂存</button><span class="muted" id="hint">必填列：question/问题、answer/答案；可选 aliases/别名。最多 200 行。</span></div>
+<div class="status" id="importResult" hidden></div>
+</div>
+<div class="card">
+<div class="row" style="justify-content:space-between"><h2 style="margin:0">待审核 <span id="count" class="muted"></span></h2><button class="secondary" id="refresh">刷新</button></div>
+<div id="pending"><p class="muted">加载中…</p></div>
+</div>
+<p><a href="/">← 返回问答页</a></p>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const token = () => $("token").value.trim();
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = Object.assign({"Content-Type":"application/json"}, opts.headers || {});
+    if (token()) headers["X-Admin-Token"] = token();
+    const response = await fetch(path, Object.assign({}, opts, {headers}));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok === false) throw new Error(data.message || ("HTTP " + response.status));
+    return data;
+  }
+  function esc(text) { return String(text == null ? "" : text).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch])); }
+  async function load() {
+    $("pending").innerHTML = "<p class='muted'>加载中…</p>";
+    try {
+      const data = await api("/api/admin/pending");
+      $("count").textContent = "(" + data.count + " 条)";
+      $("pending").innerHTML = data.items.length ? data.items.map(item => `
+        <div class="pending" data-id="${esc(item.id)}">
+          <strong>${esc(item.question)}</strong>
+          <span>${esc(item.answer)}</span>
+          <span class="muted">别名：${esc(item.aliases || "无")} · ${esc(item.created_at || "")}</span>
+          <button data-action="approve">通过并入库</button>
+          <button class="danger" data-action="reject">拒绝</button>
+        </div>`).join("") : "<p class='muted'>暂无待审核记录。</p>";
+    } catch (error) { $("pending").innerHTML = "<p class='muted'>" + esc(error.message) + "</p>"; }
+  }
+  $("import").addEventListener("click", async () => {
+    $("import").disabled = true;
+    try {
+      const data = await api("/api/admin/import", {method:"POST", body:JSON.stringify({csv_text:$("csv").value})});
+      $("importResult").hidden = false;
+      $("importResult").textContent = `收到 ${data.received} 行，暂存 ${data.accepted} 行，重复 ${data.duplicates} 行，拒绝 ${data.rejected} 行。待审核共 ${data.pending_count} 条。`;
+      await load();
+    } catch (error) { $("importResult").hidden = false; $("importResult").textContent = error.message; }
+    finally { $("import").disabled = false; }
+  });
+  $("refresh").addEventListener("click", load);
+  $("pending").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const card = button.closest("[data-id]");
+    button.disabled = true;
+    try {
+      const data = await api("/api/admin/review", {method:"POST", body:JSON.stringify({id:card.dataset.id, action:button.dataset.action})});
+      $("importResult").hidden = false; $("importResult").textContent = data.message || "操作完成。";
+      await load();
+    } catch (error) { alert(error.message); button.disabled = false; }
+  });
+  load();
+})();
+</script>
+</body></html>
+"""
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page() -> str:
+    return ADMIN_HTML
 
 
 if __name__ == "__main__":
