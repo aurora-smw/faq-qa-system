@@ -20,7 +20,7 @@
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
 - Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
-- 在线演示（临时 localhost.run 隧道，可能轮换）：<https://9bd941c0dcf982.app.lhr.life>
+- 在线演示（临时 Cloudflare Tunnel，可能轮换）：<https://evaluate-apr-whose-cheers.trycloudflare.com>
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
@@ -45,9 +45,12 @@ faq-qa-system/
 ├─ README.md                   # 项目说明
 ├─ tests/
 │  ├─ test_retriever.py        # 检索器单元测试
+│  ├─ test_normalizer.py       # 查询归一化与别名规则测试
+│  ├─ test_memory_feedback.py  # 多轮上下文、提示词与反馈测试
 │  └─ test_llm.py              # 可选模型适配与回退测试
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
+│  ├─ query_aliases.json       # 校园简称/口语/错别字归一化规则
 │  └─ eval_dashboard.json      # 评估面板数据
 ├─ docs/
 │  ├─ task-book.md
@@ -59,6 +62,7 @@ faq-qa-system/
 └─ src/
    ├─ __init__.py
    ├─ data_utils.py            # 数据加载与扩展
+   ├─ normalizer.py             # 校园简称、口语、错别字归一化
    ├─ experiments.py           # 检索方案对比实验
    ├─ llm.py                   # 可选 OpenAI 兼容模型适配与回退
    └─ retriever.py             # 轻量FAQ检索器
@@ -94,7 +98,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代和反馈写读，共 19 项。
 
 ### Web Demo
 
@@ -130,11 +134,25 @@ http://127.0.0.1:7860/
 - 点击主题时，示例问题和主题高亮同步切换；点击示例或热门快捷问题时，只把问题填入提问框，不会立即查询。
 - 用户点击发送后，系统才会生成问答对话；答案采用逐字生成，并加入参考豆包的“思考中”三点动画、消息入场和光标效果。
 - 匹配结果按“标题 → 最匹配问题 → 答案 → 相似度 → 操作”从上到下逐段展开，避免整张卡片瞬间出现。
-- 连续提问会保留上一轮问答，形成多轮历史记录。
+- 连续提问会保留上一轮问答，形成多轮历史记录；最近 6 条消息作为上下文，`那/这个/它/还/再` 等指代问法会先结合上一轮问题检索，避免“那需要什么材料”丢失主语。
+- 每条回答下方提供“有帮助 / 没帮助”，写入本地 `data/feedback.jsonl`，并在“效果评估”面板展示总反馈、满意率和分项数量。
 - 右侧独立展示最高相似度、置信度标签和 Top-3 候选问题；点击候选问题可填入输入框继续追问。
 - 匹配结果旁显示“来源 · 标准问法 / 扩展问法”，让答案的命中依据更直观。
+- 检索前会做全半角/大小写/标点归一化，并通过 `data/query_aliases.json` 处理“成绩在哪看”“寝室”“饭卡”“咋办”等校园简称和口语表达。
 - 移动端把知识主题压缩为顶部横向标签，输入框固定在底部，并预留安全区，窄屏下也能连续提问。
 - 页面提供“清除对话”按钮，可清空问答历史、候选区和输入框，恢复欢迎页。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/ask?question=...` | 兼容旧调用，纯 FAQ 检索 |
+| POST | `/api/ask` | body：`question`、`ai`、`history`，支持多轮上下文与可选模型 |
+| POST | `/api/feedback` | body：`question`、`answer`、`matched_question`、`helpful`、`comment` |
+| GET | `/api/config` | 返回模型是否可用、provider/model，不返回 Key |
+| GET | `/api/metrics` | 返回评估面板数据，并附带用户反馈汇总 |
+
+反馈默认写入 `data/feedback.jsonl`，可用环境变量 `FAQ_FEEDBACK_PATH` 指向其他位置；该文件不进入 Git。
 
 ## 5. 当前技术路线
 
@@ -165,9 +183,9 @@ http://127.0.0.1:7860/
 | 指标 | 全部样本 | 标准问法 | 别名问法 |
 | --- | ---: | ---: | ---: |
 | 样本数 | 377 | 95 | 282 |
-| Top-1 准确率 | 79.84% | 92.63% | 75.53% |
-| Top-3 准确率 | 94.96% | 98.95% | 93.62% |
-| MRR | 0.8643 | 0.9579 | 0.8327 |
+| Top-1 准确率 | 81.17% | 93.68% | 76.95% |
+| Top-3 准确率 | 94.69% | 98.95% | 93.26% |
+| MRR | 0.8714 | 0.9632 | 0.8404 |
 
 ### 评估面板
 

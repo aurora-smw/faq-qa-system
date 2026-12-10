@@ -31,6 +31,7 @@
   let aiAvailable = false;
   let aiEnabled = false;
   let metricsRequest = null;
+  let conversationHistory = [];
 
   function escapeHtml(text) {
     return String(text == null ? "" : text).replace(/[&<>'"]/g, (ch) => ({
@@ -168,6 +169,7 @@
     const dataset = data.dataset || {};
     const buckets = Array.isArray(data.confidence_buckets) ? data.confidence_buckets : [];
     const methods = Array.isArray(data.methods) ? data.methods : [];
+    const feedback = data.feedback || {};
     const bucketHtml = buckets.map((bucket) => {
       const total = Number(bucket.total) || 0;
       const correct = Number(bucket.correct) || 0;
@@ -232,6 +234,17 @@
             <div><h3>方案明细</h3><p class="metrics-card-sub">Top-1 / Top-3</p></div>
           </div>
           <div class="metrics-method-list">${methodRows}</div>
+        </div>
+      </div>
+      <div class="metrics-card metrics-feedback">
+        <div class="metrics-card-head">
+          <div><h3>用户反馈</h3><p class="metrics-card-sub">来自回答下方“有帮助 / 没帮助”</p></div>
+        </div>
+        <div class="feedback-stats">
+          <div><strong>${Number(feedback.total) || 0}</strong><span>总反馈</span></div>
+          <div><strong>${Number(feedback.helpful) || 0}</strong><span>有帮助</span></div>
+          <div><strong>${Number(feedback.not_helpful) || 0}</strong><span>没帮助</span></div>
+          <div><strong>${feedback.total ? pct(feedback.satisfaction_rate) + "%" : "--"}</strong><span>满意率</span></div>
         </div>
       </div>
       <div class="metrics-note">
@@ -477,7 +490,7 @@
     }
     if (cursor >= text.length) {
       target.classList.add("done");
-      scrollToBottom(false);
+      scrollToBottom(true, false);
       if (typeof onDone === "function") onDone();
       return;
     }
@@ -544,6 +557,10 @@
       <div class="reveal-slot">
         <div class="answer-actions">
           <button class="text-action" type="button" data-copy="1">复制回答</button>
+          <span class="feedback-group" data-feedback-group>
+            <button class="text-action feedback-btn" type="button" data-feedback="1">有帮助</button>
+            <button class="text-action feedback-btn" type="button" data-feedback="0">没帮助</button>
+          </span>
         </div>
       </div>
     `;
@@ -561,6 +578,23 @@
         </div>
       </article>
     `;
+  }
+
+  async function requestAnswer(q) {
+    const body = {
+      question: q,
+      ai: aiEnabled ? 1 : 0,
+      history: conversationHistory.slice(-6)
+    };
+    try {
+      return await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    } catch (error) {
+      return fetch("/api/ask?question=" + encodeURIComponent(q) + (aiEnabled ? "&ai=1" : ""));
+    }
   }
 
   async function ask(question) {
@@ -587,7 +621,7 @@
     const loading = messages.querySelector(".loading-message:last-child");
     const startedAt = window.performance.now();
     try {
-      const res = await fetch("/api/ask?question=" + encodeURIComponent(q) + (aiEnabled ? "&ai=1" : ""));
+      const res = await requestAnswer(q);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const remaining = MIN_THINKING_MS - (window.performance.now() - startedAt);
@@ -609,10 +643,17 @@
         const bubble = loading.querySelector(".assistant-bubble");
         bubble.classList.remove("loading-bubble");
         bubble.classList.add("result-enter", "is-revealing");
+        bubble.dataset.question = String(data.question || q);
+        bubble.dataset.matchedQuestion = String(data.matched_question || "");
+        bubble.dataset.answerOrigin = String(data.answer_origin || "faq");
+        bubble.dataset.aiUsed = data.ai_used ? "1" : "0";
         bubble.innerHTML = resultHtml(data);
         const target = bubble.querySelector(".typing-answer");
         revealResult(bubble, target, String(data.answer || ""), gen);
       }
+      conversationHistory.push({ role: "user", content: String(data.question || q) });
+      conversationHistory.push({ role: "assistant", content: String(data.answer || "") });
+      conversationHistory = conversationHistory.slice(-6);
       if (data.ai_error) showToast("模型未返回，已回退本地答案");
       renderInspector(data);
       scrollToBottom(true, true);
@@ -636,11 +677,44 @@
     messages.innerHTML = "";
     welcome.classList.remove("is-hidden");
     chatWindow.scrollTop = 0;
+    conversationHistory = [];
     input.value = "";
     autoResize();
     renderInspectorEmpty();
     if (opts.focus !== false) input.focus();
     if (opts.notify !== false) showToast("已开始新对话");
+  }
+
+  async function sendFeedback(button) {
+    const bubble = button.closest(".assistant-bubble");
+    const group = button.closest("[data-feedback-group]");
+    if (!bubble || !group || group.classList.contains("is-sent")) return;
+    const answerText = bubble.querySelector(".answer-text");
+    if (!answerText) return;
+    const helpful = button.dataset.feedback === "1";
+    const buttons = Array.from(group.querySelectorAll("button"));
+    buttons.forEach((item) => { item.disabled = true; });
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: bubble.dataset.question || "",
+          answer: answerText.textContent || "",
+          matched_question: bubble.dataset.matchedQuestion || "",
+          helpful: helpful,
+          answer_origin: bubble.dataset.answerOrigin || "faq",
+          ai_used: bubble.dataset.aiUsed === "1"
+        })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      group.classList.add("is-sent");
+      group.dataset.selected = helpful ? "up" : "down";
+      showToast(helpful ? "感谢反馈：这个回答有帮助" : "已记录：这个回答需要改进");
+    } catch (error) {
+      buttons.forEach((item) => { item.disabled = false; });
+      showToast("反馈暂时无法提交，请稍后再试");
+    }
   }
 
   async function copyText(text) {
@@ -681,6 +755,11 @@
   });
 
   messages.addEventListener("click", (event) => {
+    const feedbackBtn = event.target.closest("[data-feedback]");
+    if (feedbackBtn) {
+      sendFeedback(feedbackBtn);
+      return;
+    }
     const copyBtn = event.target.closest("[data-copy]");
     if (!copyBtn) return;
     const text = copyBtn.closest(".assistant-bubble").querySelector(".answer-text").textContent;

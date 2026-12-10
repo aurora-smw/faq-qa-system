@@ -113,7 +113,7 @@ eval_sample_count: 377
 eval_method: leave-one-out
 top1_accuracy: 0.7984
 top3_accuracy: 0.9496
-mrr: 0.8643
+mrr: 0.8714
 ```
 
 Web Demo：

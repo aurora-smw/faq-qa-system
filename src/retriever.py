@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from math import log, sqrt
 from typing import Dict, List, Optional, Sequence
 
+from src.normalizer import normalize_question
+
 
 STOPWORDS = (
     "如何", "怎么", "怎样", "哪里", "在哪", "什么", "哪些", "可以", "需要",
@@ -29,7 +31,7 @@ class FAQRetriever:
 
     @staticmethod
     def tokenize(text: str) -> List[str]:
-        clean = "".join(ch for ch in text.strip().lower() if not ch.isspace())
+        clean = normalize_question(text)
         for word in STOPWORDS:
             clean = clean.replace(word, "")
         return list(clean)
@@ -73,6 +75,7 @@ class FAQRetriever:
         user_question: str,
         top_k: int = 3,
         exclude_question: Optional[str] = None,
+        exclude_faq_id: Optional[int] = None,
     ) -> List[SearchResult]:
         if not self.items:
             raise RuntimeError("Index has not been built.")
@@ -81,10 +84,12 @@ class FAQRetriever:
         query_norm = self.norm(query_vector)
         best_by_faq: Dict[int, tuple] = {}
         for item, vector, vector_norm in zip(self.items, self.vectors, self.norms):
+            faq_id = int(item["faq"])
+            if exclude_faq_id is not None and faq_id == exclude_faq_id:
+                continue
             if exclude_question is not None and item["question"] == exclude_question:
                 continue
             score = self.cosine_similarity(query_vector, vector, query_norm, vector_norm)
-            faq_id = int(item["faq"])
             current = best_by_faq.get(faq_id)
             if current is None or score > current[0]:
                 best_by_faq[faq_id] = (score, item)
