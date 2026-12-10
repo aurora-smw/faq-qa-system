@@ -1086,6 +1086,35 @@ a:focus-visible {
   animation: answerReveal .5s cubic-bezier(.22, 1, .36, 1) both;
 }
 
+.reveal-slot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  opacity: 1;
+  transform: none;
+  transition:
+    grid-template-rows .52s cubic-bezier(.22, 1, .36, 1),
+    opacity .38s ease,
+    transform .5s cubic-bezier(.22, 1, .36, 1);
+}
+
+.reveal-slot > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.assistant-bubble.is-revealing .reveal-slot {
+  grid-template-rows: minmax(0, 0fr);
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.assistant-bubble.is-revealing .reveal-slot.is-visible {
+  grid-template-rows: minmax(0, 1fr);
+  opacity: 1;
+  transform: none;
+}
+
 @keyframes answerReveal {
   from { opacity: .35; transform: translateY(7px); filter: blur(1.2px); }
   to { opacity: 1; transform: translateY(0); filter: blur(0); }

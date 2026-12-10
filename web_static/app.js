@@ -465,7 +465,7 @@
     `;
   }
 
-  function typeAnswer(target, text, gen, index) {
+  function typeAnswer(target, text, gen, index, onDone) {
     if (!target || gen !== generation) return;
     const cursor = index || 0;
     if (cursor === 0) {
@@ -475,11 +475,37 @@
     if (cursor >= text.length) {
       target.classList.add("done");
       scrollToBottom(false);
+      if (typeof onDone === "function") onDone();
       return;
     }
     target.textContent += text.charAt(cursor);
     if (cursor % 4 === 0) scrollToBottom(false);
-    window.setTimeout(() => typeAnswer(target, text, gen, cursor + 1), 16);
+    window.setTimeout(() => typeAnswer(target, text, gen, cursor + 1, onDone), 16);
+  }
+
+  function revealResult(bubble, target, text, gen) {
+    const slots = Array.from(bubble.querySelectorAll(".reveal-slot"));
+    const answerSlot = target.closest(".reveal-slot");
+    const reveal = (slot) => {
+      if (!slot || gen !== generation) return;
+      slot.classList.add("is-visible");
+      scrollToBottom(false, true);
+    };
+    if (!slots.length || !answerSlot) {
+      typeAnswer(target, text, gen, 0);
+      return;
+    }
+    reveal(slots[0]);
+    if (slots[1]) window.setTimeout(() => reveal(slots[1]), 180);
+    window.setTimeout(() => {
+      reveal(answerSlot);
+      typeAnswer(target, text, gen, 0, () => {
+        const after = slots.slice(slots.indexOf(answerSlot) + 1);
+        after.forEach((slot, index) => {
+          window.setTimeout(() => reveal(slot), 130 + index * 130);
+        });
+      });
+    }, 360);
   }
 
   function resultHtml(data) {
@@ -489,22 +515,32 @@
       ? data.candidates[0].source
       : "本地 FAQ";
     return `
-      <div class="answer-head">
-        <span class="answer-label">匹配结果</span>
-        <span class="confidence-pill ${escapeHtml(data.level)}">${escapeHtml(data.confidence)}</span>
+      <div class="reveal-slot">
+        <div class="answer-head">
+          <span class="answer-label">匹配结果</span>
+          <span class="confidence-pill ${escapeHtml(data.level)}">${escapeHtml(data.confidence)}</span>
+        </div>
       </div>
-      <div class="matched-question">
-        <span class="matched-question-text"><strong>最匹配问题</strong> · ${escapeHtml(data.matched_question)}</span>
-        <span class="match-source">来源 · ${escapeHtml(topSource || "本地 FAQ")}</span>
+      <div class="reveal-slot">
+        <div class="matched-question">
+          <span class="matched-question-text"><strong>最匹配问题</strong> · ${escapeHtml(data.matched_question)}</span>
+          <span class="match-source">来源 · ${escapeHtml(topSource || "本地 FAQ")}</span>
+        </div>
       </div>
-      <div class="answer-text typing-answer"></div>
-      ${data.message ? `<div class="low-confidence-note">${escapeHtml(data.message)}</div>` : ""}
-      <div class="score-block">
-        <div class="score-line"><span>检索相似度</span><strong>${escapeHtml(data.score_text)}</strong></div>
-        <div class="score-track"><div class="score-fill" style="width:${width}%"></div></div>
+      <div class="reveal-slot">
+        <div class="answer-text typing-answer"></div>
       </div>
-      <div class="answer-actions">
-        <button class="text-action" type="button" data-copy="1">复制回答</button>
+      ${data.message ? `<div class="reveal-slot"><div class="low-confidence-note">${escapeHtml(data.message)}</div></div>` : ""}
+      <div class="reveal-slot">
+        <div class="score-block">
+          <div class="score-line"><span>检索相似度</span><strong>${escapeHtml(data.score_text)}</strong></div>
+          <div class="score-track"><div class="score-fill" style="width:${width}%"></div></div>
+        </div>
+      </div>
+      <div class="reveal-slot">
+        <div class="answer-actions">
+          <button class="text-action" type="button" data-copy="1">复制回答</button>
+        </div>
       </div>
     `;
   }
@@ -568,10 +604,10 @@
         if (avatar) avatar.classList.remove("is-thinking");
         const bubble = loading.querySelector(".assistant-bubble");
         bubble.classList.remove("loading-bubble");
-        bubble.classList.add("result-enter");
+        bubble.classList.add("result-enter", "is-revealing");
         bubble.innerHTML = resultHtml(data);
         const target = bubble.querySelector(".typing-answer");
-        typeAnswer(target, String(data.answer || ""), gen, 0);
+        revealResult(bubble, target, String(data.answer || ""), gen);
       }
       renderInspector(data);
       scrollToBottom(true, true);
