@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10 20:55",
+  "generated_at": "2026-12-11 01:05",
   "dataset": {
     "faq_count": 95,
     "sample_count": 377,
@@ -8,70 +8,70 @@
   },
   "overall": {
     "count": 377,
-    "top1": 0.7984,
-    "top3": 0.9496,
-    "mrr": 0.8643
+    "top1": 0.8117,
+    "top3": 0.9469,
+    "mrr": 0.8714
   },
   "standard": {
     "count": 95,
-    "top1": 0.9263,
+    "top1": 0.9368,
     "top3": 0.9895,
-    "mrr": 0.9579
+    "mrr": 0.9632
   },
   "alias": {
     "count": 282,
-    "top1": 0.7553,
-    "top3": 0.9362,
-    "mrr": 0.8327
+    "top1": 0.7695,
+    "top3": 0.9326,
+    "mrr": 0.8404
   },
   "confidence_buckets": [
     {
       "label": "高置信 ≥ 0.75",
-      "total": 181,
-      "correct": 166,
-      "accuracy": 0.9171
+      "total": 195,
+      "correct": 181,
+      "accuracy": 0.9282
     },
     {
       "label": "可参考 0.45–0.75",
-      "total": 170,
-      "correct": 122,
-      "accuracy": 0.7176
+      "total": 158,
+      "correct": 112,
+      "accuracy": 0.7089
     },
     {
       "label": "低置信 < 0.45",
-      "total": 26,
+      "total": 24,
       "correct": 13,
-      "accuracy": 0.5
+      "accuracy": 0.5417
     }
   ],
   "methods": [
     {
       "name": "字符计数 + 余弦",
       "strategy": "char_count",
-      "top1": 0.7772,
-      "top3": 0.9337,
-      "mrr": 0.847
+      "top1": 0.7905,
+      "top3": 0.9416,
+      "mrr": 0.8572
     },
     {
       "name": "字符 + IDF（当前）",
       "strategy": "char_idf",
-      "top1": 0.7984,
-      "top3": 0.9496,
-      "mrr": 0.8643
+      "top1": 0.8117,
+      "top3": 0.9469,
+      "mrr": 0.8714
     },
     {
       "name": "字符 + 双字 IDF",
       "strategy": "char_bigram_idf",
-      "top1": 0.7878,
+      "top1": 0.8143,
       "top3": 0.9496,
-      "mrr": 0.8594
+      "mrr": 0.8731
     },
     {
       "name": "字符 + BM25",
       "strategy": "bm25",
-      "top1": 0.8011,
-      "top3": 0.939,
-      "mrr": 0.8638
+      "top1": 0.8117,
+      "top3": 0.9469,
+      "mrr": 0.8736
     }
   ],
   "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。"

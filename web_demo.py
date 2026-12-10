@@ -1,5 +1,7 @@
 import json
 import os
+import threading
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import List
@@ -7,6 +9,7 @@ from urllib.parse import quote
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
 
 from src.data_utils import expand_questions, load_faq
 from src.llm import generate_answer as generate_ai_answer, get_ai_config
@@ -45,6 +48,8 @@ SAMPLE_COUNT = len(_items)
 ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 
 DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
+FEEDBACK_PATH = Path(os.environ.get("FAQ_FEEDBACK_PATH") or (BASE_DIR / "data" / "feedback.jsonl"))
+FEEDBACK_LOCK = threading.Lock()
 
 
 def _load_dashboard() -> dict:
@@ -54,6 +59,48 @@ def _load_dashboard() -> dict:
         return json.loads(DASHBOARD_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def feedback_summary() -> dict:
+    total = helpful = 0
+    if FEEDBACK_PATH.exists():
+        try:
+            lines = FEEDBACK_PATH.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            try:
+                item = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(item, dict) or "helpful" not in item:
+                continue
+            total += 1
+            if item.get("helpful") is True:
+                helpful += 1
+    return {
+        "total": total,
+        "helpful": helpful,
+        "not_helpful": total - helpful,
+        "satisfaction_rate": round(helpful / total, 4) if total else 0.0,
+    }
+
+
+def append_feedback(request) -> None:
+    record = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "question": request.question.strip()[:500],
+        "answer": request.answer.strip()[:1000],
+        "matched_question": request.matched_question.strip()[:200],
+        "helpful": bool(request.helpful),
+        "comment": request.comment.strip()[:200],
+        "answer_origin": request.answer_origin.strip()[:40],
+        "ai_used": bool(request.ai_used),
+    }
+    with FEEDBACK_LOCK:
+        FEEDBACK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with FEEDBACK_PATH.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 TOPIC_GROUPS = [
     {
@@ -101,6 +148,35 @@ TOPIC_GROUPS = [
 ]
 
 app = FastAPI(title="FAQ 智能问答系统")
+
+
+class AskRequest(BaseModel):
+    question: str = ""
+    ai: int = 0
+    history: List[dict] = Field(default_factory=list)
+
+
+class FeedbackRequest(BaseModel):
+    question: str = ""
+    answer: str = ""
+    matched_question: str = ""
+    helpful: bool = True
+    comment: str = ""
+    answer_origin: str = "faq"
+    ai_used: bool = False
+
+
+def _clean_history(history: List[dict]) -> List[dict]:
+    cleaned: List[dict] = []
+    for item in (history or [])[-6:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip()
+        content = str(item.get("content") or "").strip()
+        if role not in {"user", "assistant"} or not content:
+            continue
+        cleaned.append({"role": role, "content": content[:300]})
+    return cleaned
 
 
 def read_asset(name: str) -> str:
@@ -158,6 +234,49 @@ def ask_payload(question: str) -> dict:
             for index, item in enumerate(results, start=1)
         ],
     }
+
+
+def _contextualize_question(question: str, history: List[dict]) -> str:
+    text = str(question or "").strip()
+    if not text or not history:
+        return text
+    last_user = ""
+    for item in reversed(history):
+        if item.get("role") == "user" and str(item.get("content") or "").strip():
+            last_user = str(item["content"]).strip()
+            break
+    if not last_user:
+        return text
+    if text.startswith(("那", "这个", "它", "还", "再", "然后")) or text in {
+        "需要什么材料", "要什么材料", "具体怎么办", "在哪里办", "什么时候",
+    }:
+        return last_user + " " + text
+    return text
+
+
+def handle_ask(question: str, ai: int = 0, history: List[dict] = None) -> dict:
+    clean_history = _clean_history(history or [])
+    retrieval_question = _contextualize_question(question, clean_history)
+    payload = ask_payload(retrieval_question)
+    payload["question"] = str(question or "").strip() or retrieval_question
+    payload["ai_requested"] = bool(ai)
+    payload["history_count"] = len(clean_history)
+    if ai and payload.get("ok") and float(payload.get("score", 0)) >= 0.45:
+        generated = generate_ai_answer(
+            str(payload.get("question", "")),
+            str(payload.get("answer", "")),
+            payload.get("candidates") or [],
+            history=clean_history,
+        )
+        if generated.get("ok"):
+            payload["original_answer"] = payload["answer"]
+            payload["answer"] = generated["answer"]
+            payload["answer_origin"] = "model"
+            payload["ai_used"] = True
+            payload["ai_model"] = generated.get("model", "")
+        else:
+            payload["ai_error"] = generated.get("error", "模型调用失败")
+    return payload
 
 
 def render_topic_tabs() -> str:
@@ -376,23 +495,24 @@ def api_config() -> JSONResponse:
 
 @app.get("/api/ask")
 def api_ask(question: str = "", ai: int = 0) -> JSONResponse:
-    payload = ask_payload(question)
-    payload["ai_requested"] = bool(ai)
-    if ai and payload.get("ok") and float(payload.get("score", 0)) >= 0.45:
-        generated = generate_ai_answer(
-            question,
-            str(payload.get("answer", "")),
-            payload.get("candidates") or [],
+    return JSONResponse(handle_ask(question, ai, []))
+
+
+@app.post("/api/ask")
+def api_ask_post(request: AskRequest) -> JSONResponse:
+    return JSONResponse(handle_ask(request.question, request.ai, request.history))
+
+
+@app.post("/api/feedback")
+def api_feedback(request: FeedbackRequest) -> JSONResponse:
+    try:
+        append_feedback(request)
+    except OSError:
+        return JSONResponse(
+            {"ok": False, "message": "反馈暂时无法保存，请稍后再试。"},
+            status_code=500,
         )
-        if generated.get("ok"):
-            payload["original_answer"] = payload["answer"]
-            payload["answer"] = generated["answer"]
-            payload["answer_origin"] = "model"
-            payload["ai_used"] = True
-            payload["ai_model"] = generated.get("model", "")
-        else:
-            payload["ai_error"] = generated.get("error", "模型调用失败")
-    return JSONResponse(payload)
+    return JSONResponse({"ok": True, "feedback": feedback_summary()})
 
 
 @app.get("/api/metrics")
@@ -402,9 +522,11 @@ def api_metrics() -> JSONResponse:
         return JSONResponse({
             "ok": False,
             "message": "评估数据尚未生成，请先运行 tools/build_eval_dashboard.py。",
+            "feedback": feedback_summary(),
         })
     payload = {"ok": True}
     payload.update(dashboard)
+    payload["feedback"] = feedback_summary()
     return JSONResponse(payload)
 
 

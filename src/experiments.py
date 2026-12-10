@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import pandas as pd
 
 from src.data_utils import expand_questions
+from src.normalizer import normalize_question
 from src.retriever import FAQRetriever, STOPWORDS
 
 
@@ -63,7 +64,7 @@ class VariantRetriever:
         self.avg_length = 1.0
 
     def tokenize(self, text: str) -> List[str]:
-        clean = "".join(ch for ch in text.strip().lower() if not ch.isspace())
+        clean = normalize_question(text)
         for word in STOPWORDS:
             clean = clean.replace(word, "")
         if self.strategy in {"char_bigram_idf"}:
@@ -98,16 +99,20 @@ class VariantRetriever:
             })
         return Counter({token: count * self.idf.get(token, 1.0) for token, count in vector.items()})
 
-    def search(self, query: str, exclude_question: Optional[str] = None, top_k: int = 3) -> List[VariantResult]:
+    def search(self, query: str, exclude_question: Optional[str] = None, top_k: int = 3, exclude_faq_id: Optional[int] = None) -> List[VariantResult]:
         query_counts = Counter(self.tokenize(query))
         if not query_counts:
             return []
+        def excluded(item: Dict) -> bool:
+            return (exclude_faq_id is not None and int(item["faq"]) == exclude_faq_id) or (
+                exclude_question is not None and item["question"] == exclude_question
+            )
         if self.strategy == "bm25":
             query_terms = [token for token in query_counts if token in self.idf]
             best: Dict[int, Tuple[float, Dict]] = {}
             k1, b = 2.0, 0.75
             for item, vector, length in zip(self.items, self.vectors, self.lengths):
-                if exclude_question is not None and item["question"] == exclude_question:
+                if excluded(item):
                     continue
                 score = 0.0
                 for token in query_terms:
@@ -132,7 +137,7 @@ class VariantRetriever:
         query_terms = set(query_vector)
         best = {}
         for item, vector, vector_norm in zip(self.items, self.vectors, self.norms):
-            if vector_norm == 0 or (exclude_question is not None and item["question"] == exclude_question):
+            if vector_norm == 0 or excluded(item):
                 continue
             weighted = self.weighted(vector)
             common = query_terms & set(weighted)

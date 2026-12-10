@@ -616,7 +616,6 @@ a:focus-visible {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 26px;
-  scroll-behavior: smooth;
 }
 
 /* ---------------- Welcome ---------------- */
@@ -1053,6 +1052,38 @@ a:focus-visible {
   color: #4f46e5;
   border-color: rgba(102, 126, 234, .24);
   background: #fff;
+}
+
+.feedback-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.feedback-btn {
+  padding: 4px 7px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-2);
+}
+
+.feedback-btn:hover {
+  color: #4f46e5;
+  border-color: rgba(102, 126, 234, .18);
+  background: rgba(238, 242, 255, .8);
+}
+
+.feedback-group.is-sent .feedback-btn {
+  cursor: default;
+  opacity: .55;
+}
+
+.feedback-group.is-sent[data-selected="up"] [data-feedback="1"],
+.feedback-group.is-sent[data-selected="down"] [data-feedback="0"] {
+  color: #4f46e5;
+  opacity: 1;
+  background: rgba(238, 242, 255, .9);
 }
 
 .loading-bubble {
@@ -1832,6 +1863,38 @@ body.metrics-open { overflow: hidden; }
   background: rgba(255, 255, 255, .78);
   border: 1px solid rgba(109, 91, 208, .11);
   box-shadow: 0 10px 26px rgba(74, 55, 145, .05);
+}
+
+.metrics-feedback {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.feedback-stats {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.feedback-stats > div {
+  min-width: 54px;
+}
+
+.feedback-stats strong {
+  display: block;
+  color: #4f46e5;
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.feedback-stats span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-2);
+  font-size: 9px;
 }
 
 .metrics-card-head {

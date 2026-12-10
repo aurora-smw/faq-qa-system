@@ -6,15 +6,19 @@
 - `web_demo.py`：App式 FastAPI Web Demo
 - `evaluate.py`：FAQ 数据统计与留一法准确率评估
 - `src/data_utils.py`：FAQ 数据加载与别名扩展
+- `src/normalizer.py`：校园简称、口语、错别字与全半角归一化
 - `src/retriever.py`：停用词过滤 + 字符级 IDF 加权检索器
 - `src/experiments.py`：检索方案对比与评估指标
 - `src/llm.py`：可选 OpenAI 兼容模型适配、提示词构造与失败回退
 - `tools/build_eval_dashboard.py`：生成 `data/eval_dashboard.json`
 - `data/faq_knowledge_base.csv`：校园教务 FAQ 知识库
+- `data/query_aliases.json`：查询归一化规则
 - `data/eval_dashboard.json`：页面“效果评估”面板数据
 - `web_static/app.css`、`web_static/app.js`：Web Demo 前端资源
 - `.env.example`：可选模型配置示例（不含真实 Key）
 - `tests/test_retriever.py`：检索器单元测试（精确命中、改写、Top-3 去重、停用词、低置信度）
+- `tests/test_normalizer.py`：归一化与别名规则测试
+- `tests/test_memory_feedback.py`：多轮指代、提示词隔离与反馈读写测试
 - `tests/test_llm.py`：模型适配、提示词上下文与无 Key 回退测试
 
 ## 二、项目文档
@@ -62,17 +66,19 @@ FAQ-defense-final-submission.pptx
 - FAQ 知识库共 95 条标准 FAQ
 - 展开后共 377 条检索问题样本
 - 其中包含 282 条别名问法
-- 留一法评估：Top-1 79.84%，Top-3 94.96%，MRR 0.8643
-- 标准问法 Top-1 92.63%，别名问法 Top-1 75.53%
+- 留一法评估：Top-1 81.17%，Top-3 94.69%，MRR 0.8714
+- 标准问法 Top-1 93.68%，别名问法 Top-1 76.95%
 - 首页访问 HTTP 200
 - API 返回 `OK=True`，候选数为 3，候选按 FAQ 去重
 - `/api/metrics` 返回四种方案、置信度分桶和标准/别名对比
 - App式 Web Demo 已启动并完成桌面端、移动端截图验证
 - 页面内置“效果评估”面板，桌面端与移动端均无横向溢出
 - 页面顶部提供“AI 增强”开关：未配置 Key 时显示为灰色未启用，点击会提示配置方式；配置后才会调用模型，失败自动回退
-- 可选模型接入已用本地 OpenAI 兼容 mock 端到端验证：`ai_used=True`、`answer_origin=model`，来源显示“AI 润色”
+- DeepSeek Key 已通过本地 `.env` 配置，真实调用验证：`ai_used=True`、`answer_origin=model`，来源显示“AI 润色”
+- 多轮会话：最近 3 轮 history 传入提示词；`那需要什么材料？` 等指代问法会结合上一轮问题检索
+- 反馈闭环：每条回答可点“有帮助/没帮助”，写入 `data/feedback.jsonl`，评估面板显示总反馈、满意率和分项
+- 19 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2）
 - PPT 可被 `python-pptx` 打开，共 10 页
-- 7 项单元测试全部通过（检索器 5 项 + 模型适配 2 项）
 
 ## 六、当前运行方式
 
@@ -95,13 +101,13 @@ py -3 web_demo.py
 http://127.0.0.1:7860/
 ```
 
-临时公网地址（localhost.run，可能轮换）：
+临时公网地址（Cloudflare Tunnel，可能轮换）：
 
 ```text
-https://9bd941c0dcf982.app.lhr.life
+https://evaluate-apr-whose-cheers.trycloudflare.com
 ```
 
-公网链接为临时 localhost.run 隧道，电脑关机或隧道关闭后会失效，域名也可能轮换。
+公网链接为临时 Cloudflare Tunnel，电脑关机或隧道关闭后会失效，域名也可能轮换。
 
 ## 七、仓库链接
 

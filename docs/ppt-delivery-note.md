@@ -13,7 +13,7 @@ C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
 - 幻灯片总数：10页
 - 已用 `python-pptx` 重新打开并检查
 - 每页均包含文本内容
-- 第8页已加入留一法准确率：Top-1 79.84%，Top-3 94.96%
+- 第8页已加入留一法准确率：Top-1 81.17%，Top-3 94.69%
 - 第8页右侧已加入“效果评估”面板截图和方案对比说明
 
 ## 视觉检查
