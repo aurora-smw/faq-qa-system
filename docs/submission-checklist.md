@@ -52,12 +52,13 @@ C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
 PPT 内容包括：
 
 - 项目背景与目标
-- 数据集建设：80 / 316 / 236
+- 数据集建设：95 / 377 / 282
 - 字符级 IDF 轻量检索技术路线
 - 系统架构
 - App 式 Web Demo 交互
 - Top-3 候选解释
 - 留一法 Top-1 / Top-3 准确率
+- 内置效果评估面板（曲线 / 分桶 / 方案明细）
 - 创新点与总结
 
 ## 四、1–2 分钟演示视频
@@ -105,14 +106,14 @@ http://127.0.0.1:7860/
 数据统计与评估：
 
 ```text
-faq_count: 80
-expanded_question_count: 316
-alias_count: 236
-eval_sample_count: 316
+faq_count: 95
+expanded_question_count: 377
+alias_count: 282
+eval_sample_count: 377
 eval_method: leave-one-out
-top1_accuracy: 0.7120
-top3_accuracy: 0.8734
-mrr: 0.7848
+top1_accuracy: 0.7162
+top3_accuracy: 0.8674
+mrr: 0.7838
 ```
 
 Web Demo：

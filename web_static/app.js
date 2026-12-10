@@ -16,11 +16,17 @@
   const clearChatBtn = document.getElementById("clearChatBtn");
   const newChatBtn = document.getElementById("newChatBtn");
   const toastEl = document.getElementById("toast");
+  const metricsBtn = document.getElementById("metricsBtn");
+  const metricsModal = document.getElementById("metricsModal");
+  const metricsClose = document.getElementById("metricsClose");
+  const metricsBody = document.getElementById("metricsBody");
 
   let activeTopic = TOPICS.length ? TOPICS[0].key : "";
   let isAsking = false;
   let generation = 0;
   let toastTimer = null;
+  let metricsLoaded = false;
+  let metricsRequest = null;
 
   function escapeHtml(text) {
     return String(text == null ? "" : text).replace(/[&<>'"]/g, (ch) => ({
@@ -52,6 +58,215 @@
     toastTimer = window.setTimeout(() => {
       toastEl.classList.remove("is-visible");
     }, 1800);
+  }
+
+  function pct(value) {
+    return (Number(value || 0) * 100).toFixed(1);
+  }
+
+  function shortMethod(name) {
+    return String(name || "")
+      .replace("字符计数 + 余弦", "字符计数")
+      .replace("字符 + IDF（当前）", "字符+IDF")
+      .replace("字符 + 双字 IDF", "双字 IDF")
+      .replace("字符 + BM25", "BM25");
+  }
+
+  function lineChart(methods) {
+    const width = 640;
+    const height = 258;
+    const pad = { left: 36, right: 22, top: 24, bottom: 36 };
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    const yMin = 0;
+    const yMax = 100;
+    const x = (index) => pad.left + (methods.length > 1 ? index * innerW / (methods.length - 1) : innerW / 2);
+    const y = (value) => pad.top + (1 - (Number(value) * 100 - yMin) / (yMax - yMin)) * innerH;
+    const grid = [0, 20, 40, 60, 80, 100].map((tick) => {
+      const ty = y(tick / 100);
+      return `<line class="chart-grid-line" x1="${pad.left}" y1="${ty}" x2="${width - pad.right}" y2="${ty}"></line>
+        <text class="chart-tick" x="${pad.left - 8}" y="${ty + 3}" text-anchor="end">${tick}%</text>`;
+    }).join("");
+    const top1Points = methods.map((item, index) => `${x(index)},${y(item.top1)}`).join(" ");
+    const top3Points = methods.map((item, index) => `${x(index)},${y(item.top3)}`).join(" ");
+    const dots = methods.map((item, index) => {
+      const x1 = x(index);
+      return `<circle cx="${x1}" cy="${y(item.top1)}" r="4" fill="#6d5bd0" stroke="#fff" stroke-width="2"></circle>
+        <circle cx="${x1}" cy="${y(item.top3)}" r="4" fill="#18a77a" stroke="#fff" stroke-width="2"></circle>
+        <text class="chart-value" x="${x1}" y="${y(item.top1) - 9}" text-anchor="middle">${pct(item.top1)}</text>
+        <text class="chart-value alt" x="${x1}" y="${y(item.top3) - 9}" text-anchor="middle">${pct(item.top3)}</text>`;
+    }).join("");
+    const labels = methods.map((item, index) => `<text class="chart-method" x="${x(index)}" y="${height - 12}" text-anchor="middle">${escapeHtml(shortMethod(item.name))}</text>`).join("");
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="不同检索方案的 Top-1 与 Top-3 对比曲线">
+      ${grid}
+      <line class="chart-axis-line" x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}"></line>
+      <polyline points="${top3Points}" fill="none" stroke="#18a77a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+      <polyline points="${top1Points}" fill="none" stroke="#6d5bd0" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></polyline>
+      ${dots}
+      ${labels}
+    </svg>`;
+  }
+
+  function groupedBars(standard, alias) {
+    const width = 640;
+    const height = 230;
+    const pad = { left: 36, right: 22, top: 22, bottom: 42 };
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    const groups = [
+      ["Top-1", "top1"],
+      ["Top-3", "top3"],
+      ["MRR", "mrr"]
+    ];
+    const y = (value) => pad.top + (1 - Number(value || 0)) * innerH;
+    const groupWidth = innerW / groups.length;
+    const barWidth = Math.min(30, groupWidth * 0.25);
+    const grid = [0, 25, 50, 75, 100].map((tick) => {
+      const ty = y(tick / 100);
+      return `<line class="chart-grid-line" x1="${pad.left}" y1="${ty}" x2="${width - pad.right}" y2="${ty}"></line>
+        <text class="chart-tick" x="${pad.left - 8}" y="${ty + 3}" text-anchor="end">${tick}%</text>`;
+    }).join("");
+    const bars = groups.map(([label, key], index) => {
+      const center = pad.left + groupWidth * index + groupWidth / 2;
+      const stdX = center - barWidth - 3;
+      const aliasX = center + 3;
+      const stdY = y(standard[key]);
+      const aliasY = y(alias[key]);
+      return `
+        <rect x="${stdX}" y="${stdY}" width="${barWidth}" height="${Math.max(0, y(0) - stdY)}" rx="5" fill="url(#barStd)"></rect>
+        <rect x="${aliasX}" y="${aliasY}" width="${barWidth}" height="${Math.max(0, y(0) - aliasY)}" rx="5" fill="url(#barAlias)"></rect>
+        <text class="chart-value" x="${stdX + barWidth / 2}" y="${stdY - 6}" text-anchor="middle">${pct(standard[key])}</text>
+        <text class="chart-value alt" x="${aliasX + barWidth / 2}" y="${aliasY - 6}" text-anchor="middle">${pct(alias[key])}</text>
+        <text class="chart-method" x="${center}" y="${height - 14}" text-anchor="middle">${label}</text>
+      `;
+    }).join("");
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="标准问法与别名问法指标对比">
+      <defs>
+        <linearGradient id="barStd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c6ce0"></stop><stop offset="1" stop-color="#a79af2"></stop></linearGradient>
+        <linearGradient id="barAlias" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18a77a"></stop><stop offset="1" stop-color="#75d9b6"></stop></linearGradient>
+      </defs>
+      ${grid}
+      <line class="chart-axis-line" x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}"></line>
+      ${bars}
+    </svg>`;
+  }
+
+  function renderMetrics(data) {
+    const overall = data.overall || {};
+    const standard = data.standard || {};
+    const alias = data.alias || {};
+    const dataset = data.dataset || {};
+    const buckets = Array.isArray(data.confidence_buckets) ? data.confidence_buckets : [];
+    const methods = Array.isArray(data.methods) ? data.methods : [];
+    const bucketHtml = buckets.map((bucket) => {
+      const total = Number(bucket.total) || 0;
+      const correct = Number(bucket.correct) || 0;
+      const width = total ? Math.max(4, Math.round(correct / total * 100)) : 0;
+      return `<div class="metrics-bucket">
+        <span>${escapeHtml(bucket.label)}<br><strong>${correct}/${total} 命中</strong></span>
+        <span class="metrics-bucket-bar"><i style="width:${width}%"></i></span>
+        <em>${pct(bucket.accuracy)}%</em>
+      </div>`;
+    }).join("");
+    const methodRows = methods.map((method) => `
+      <div class="metrics-method-row${method.strategy === "char_idf" ? " is-current" : ""}">
+        <strong>${escapeHtml(method.name)}${method.strategy === "char_idf" ? " · 当前" : ""}</strong>
+        <b>${pct(method.top1)}%</b>
+        <b>${pct(method.top3)}%</b>
+      </div>
+    `).join("");
+    metricsBody.innerHTML = `
+      <div class="metrics-dataset">
+        <span class="metrics-pill">标准 FAQ <b>${Number(dataset.faq_count) || 0}</b></span>
+        <span class="metrics-pill">问法样本 <b>${Number(dataset.sample_count) || 0}</b></span>
+        <span class="metrics-pill">别名问法 <b>${Number(dataset.alias_count) || 0}</b></span>
+        <span class="metrics-pill">留一法口径 <b>${Number(dataset.eval_sample_count) || 0}</b> 条</span>
+      </div>
+      <div class="metrics-kpis">
+        <div class="metric-kpi"><span>Top-1 准确率</span><strong>${pct(overall.top1)}%</strong><small>第一条即命中标准 FAQ</small></div>
+        <div class="metric-kpi"><span>Top-3 命中率</span><strong>${pct(overall.top3)}%</strong><small>候选区前三条内命中</small></div>
+        <div class="metric-kpi"><span>MRR</span><strong>${Number(overall.mrr || 0).toFixed(4)}</strong><small>命中位置越靠前越高</small></div>
+        <div class="metric-kpi"><span>标准问法 Top-1</span><strong>${pct(standard.top1)}%</strong><small>别名问法 ${pct(alias.top1)}%</small></div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metrics-card">
+          <div class="metrics-card-head">
+            <div><h3>检索方案对比</h3><p class="metrics-card-sub">同一数据集、同一留一法口径</p></div>
+          </div>
+          <div class="metrics-legend">
+            <span><i style="background:#6d5bd0"></i>Top-1</span>
+            <span><i style="background:#18a77a"></i>Top-3</span>
+          </div>
+          ${lineChart(methods)}
+        </div>
+        <div class="metrics-card">
+          <div class="metrics-card-head">
+            <div><h3>标准问法 vs 别名问法</h3><p class="metrics-card-sub">别名问法更难，是当前主要误差来源</p></div>
+          </div>
+          <div class="metrics-legend">
+            <span><i style="background:#7c6ce0"></i>标准问法</span>
+            <span><i style="background:#18a77a"></i>别名问法</span>
+          </div>
+          ${groupedBars(standard, alias)}
+        </div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metrics-card">
+          <div class="metrics-card-head">
+            <div><h3>置信度分桶</h3><p class="metrics-card-sub">分数越高，Top-1 命中越稳定</p></div>
+          </div>
+          <div class="metrics-bucket-list">${bucketHtml}</div>
+        </div>
+        <div class="metrics-card">
+          <div class="metrics-card-head">
+            <div><h3>方案明细</h3><p class="metrics-card-sub">Top-1 / Top-3</p></div>
+          </div>
+          <div class="metrics-method-list">${methodRows}</div>
+        </div>
+      </div>
+      <div class="metrics-note">
+        <strong>口径：</strong>${escapeHtml(data.method_note || "留一法评估，排除当前查询本身。")}<br>
+        生成时间 ${escapeHtml(data.generated_at || "-")} · 本系统是轻量检索，不是训练式模型，因此这里展示检索指标曲线而非 loss/epoch 训练曲线。
+      </div>
+    `;
+  }
+
+  async function loadMetrics() {
+    if (metricsLoaded) return;
+    if (metricsRequest) return metricsRequest;
+    metricsBody.innerHTML = '<div class="metrics-loading">正在读取评估结果…</div>';
+    metricsRequest = fetch("/api/metrics")
+      .then((response) => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then((data) => {
+        if (!data.ok) throw new Error(data.message || "评估数据不可用");
+        renderMetrics(data);
+        metricsLoaded = true;
+      })
+      .catch((error) => {
+        metricsBody.innerHTML = `<div class="metrics-loading">评估数据加载失败：${escapeHtml(error.message)}<br><br>请确认已运行 tools/build_eval_dashboard.py。</div>`;
+      })
+      .finally(() => {
+        metricsRequest = null;
+      });
+    return metricsRequest;
+  }
+
+  function openMetrics() {
+    if (!metricsModal) return;
+    metricsModal.classList.add("is-open");
+    metricsModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("metrics-open");
+    loadMetrics();
+  }
+
+  function closeMetrics() {
+    if (!metricsModal) return;
+    metricsModal.classList.remove("is-open");
+    metricsModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("metrics-open");
   }
 
   function scrollToBottom(force) {
@@ -423,10 +638,26 @@
 
   clearChatBtn.addEventListener("click", () => clearChat());
   newChatBtn.addEventListener("click", () => clearChat());
+  if (metricsBtn) metricsBtn.addEventListener("click", openMetrics);
+  if (metricsClose) metricsClose.addEventListener("click", closeMetrics);
+  if (metricsModal) {
+    metricsModal.addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-metrics]")) closeMetrics();
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && metricsModal && metricsModal.classList.contains("is-open")) {
+      closeMetrics();
+    }
+  });
 
   setTopic(activeTopic, { notify: false });
   renderInspectorEmpty();
   autoResize();
+
+  if (new URLSearchParams(window.location.search).get("metrics") === "1") {
+    window.setTimeout(openMetrics, 350);
+  }
 
   const initialQuestion = new URLSearchParams(window.location.search).get("q");
   if (initialQuestion) {
