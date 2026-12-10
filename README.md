@@ -19,7 +19,7 @@
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
 - Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
-- 在线演示（临时 Serveo 隧道）：<https://f15f827e1db52509-180-213-159-132.serveousercontent.com>
+- 在线演示（临时 localhost.run 隧道）：<https://7a5927a9557d93.app.lhr.life>
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
