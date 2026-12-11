@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from src.data_utils import expand_questions, load_faq
 from src.guardrails import inspect_question
 from src.llm import generate_answer as generate_ai_answer, get_ai_config
+from src.ml import ModelReranker
 from src.retriever import FAQRetriever
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -47,6 +48,7 @@ _df = load_faq(DATA_PATH)
 _items = expand_questions(_df)
 _retriever = FAQRetriever()
 _retriever.build_index(_items)
+_ml = ModelReranker()
 
 FAQ_COUNT = len(_df)
 SAMPLE_COUNT = len(_items)
@@ -292,6 +294,7 @@ app = FastAPI(title="FAQ 智能问答系统")
 class AskRequest(BaseModel):
     question: str = ""
     ai: int = 0
+    rerank: int = 0
     history: List[dict] = Field(default_factory=list)
 
 
@@ -495,6 +498,46 @@ def ask_payload(question: str) -> dict:
     }
 
 
+def _apply_rerank(payload: dict, question: str) -> dict:
+    """可选的模型重排：对检索 Top-5 候选按检索分与模型概率融合排序。"""
+    if not payload.get("ok") or not _ml.ready:
+        return payload
+    results = _retriever.search(question, top_k=5)
+    if len(results) < 2:
+        return payload
+    ordered = _ml.rerank(question, results)
+    if not ordered:
+        return payload
+    best = ordered[0]
+    valid = best.score >= 0.45
+    answer = best.answer if valid else "未找到足够匹配的问题，请尝试换一种问法。"
+    payload["matched_question"] = best.matched_question
+    payload["answer"] = answer
+    payload["score"] = round(best.score, 4)
+    payload["score_text"] = f"{best.score:.4f}"
+    payload["confidence"] = confidence_label(best.score)
+    payload["level"] = confidence_class(best.score)
+    payload["message"] = "" if valid else "当前匹配度较低，建议尝试更完整的问题描述。"
+    payload["candidates"] = [
+        {
+            "rank": index,
+            "question": item.matched_question,
+            "score": round(item.score, 4),
+            "source": "标准问题" if item.source == "standard" else "扩展问法",
+            "level": confidence_class(item.score),
+            "ml_prob": getattr(item, "ml_prob", 0.0),
+        }
+        for index, item in enumerate(ordered[:3], start=1)
+    ]
+    payload["ml"] = {
+        "applied": True,
+        "alpha": round(_ml.alpha, 2),
+        "top1_changed": int(ordered[0].faq_id != results[0].faq_id),
+        "candidate_pool": len(results),
+    }
+    return payload
+
+
 def _contextualize_question(question: str, history: List[dict]) -> str:
     text = str(question or "").strip()
     if not text or not history:
@@ -513,7 +556,7 @@ def _contextualize_question(question: str, history: List[dict]) -> str:
     return text
 
 
-def handle_ask(question: str, ai: int = 0, history: List[dict] = None) -> dict:
+def handle_ask(question: str, ai: int = 0, history: List[dict] = None, rerank: int = 0) -> dict:
     guard = inspect_question(question)
     if not guard["allowed"]:
         return {
@@ -536,6 +579,8 @@ def handle_ask(question: str, ai: int = 0, history: List[dict] = None) -> dict:
     clean_history = _clean_history(history or [])
     retrieval_question = _contextualize_question(question, clean_history)
     payload = ask_payload(retrieval_question)
+    if rerank:
+        payload = _apply_rerank(payload, retrieval_question)
     payload["question"] = str(question or "").strip() or retrieval_question
     payload["ai_requested"] = bool(ai)
     payload["history_count"] = len(clean_history)
@@ -688,6 +733,9 @@ def render_page() -> str:
                 <button id="aiBtn" class="ai-btn" type="button" aria-pressed="false" title="可选：调用大模型润色答案">
                   <span class="ai-btn-icon">✦</span><span class="ai-btn-label">AI 增强</span>
                 </button>
+                <button id="mlBtn" class="ai-btn ml-btn" type="button" aria-pressed="false" title="可选：用本地训练的分类模型重排 Top-5 候选" disabled>
+                  <span class="ai-btn-icon">◈</span><span class="ai-btn-label">模型重排</span>
+                </button>
                 <button id="clearChatBtn" class="clear-chat-btn" type="button">清除对话</button>
               </div>
             </header>
@@ -797,7 +845,7 @@ def render_page() -> str:
             </header>
             <div class="about-grid">
               <article class="about-card"><h3>知识库</h3><p>{FAQ_COUNT} 条标准 FAQ、{SAMPLE_COUNT} 条问法样本、{ALIAS_COUNT} 个别名问法，覆盖教务、生活、资助、图书、就业、心理六类。</p></article>
-              <article class="about-card"><h3>检索</h3><p>字符 + IDF 加权向量与余弦相似度排序，Top-3 候选与 0.45 置信度阈值；留一法 Top-1 81.17%、Top-3 94.69%。</p></article>
+              <article class="about-card"><h3>检索</h3><p>字符 + IDF 加权向量与余弦相似度排序，Top-3 候选与 0.45 置信度阈值；留一法 Top-1 81.17%、Top-3 94.69%；可选本地训练模型对 Top-5 重排（测试集 Top-1 74.74% → 76.84%）。</p></article>
               <article class="about-card"><h3>交互</h3><p>多视图界面、SSE 流式生成与停止、多轮记忆、AI 增强可选开关、效果评估与反馈统计。</p></article>
               <article class="about-card"><h3>工程</h3><p>FastAPI + 原生 HTML/CSS/JS、PWA 可安装、Docker 配置、管理后台导入审核与审计、MIT License。</p></article>
             </div>
@@ -874,13 +922,38 @@ def api_config() -> JSONResponse:
 
 
 @app.get("/api/ask")
-def api_ask(question: str = "", ai: int = 0) -> JSONResponse:
-    return JSONResponse(handle_ask(question, ai, []))
+def api_ask(question: str = "", ai: int = 0, rerank: int = 0) -> JSONResponse:
+    return JSONResponse(handle_ask(question, ai, [], rerank))
 
 
 @app.post("/api/ask")
 def api_ask_post(request: AskRequest) -> JSONResponse:
-    return JSONResponse(handle_ask(request.question, request.ai, request.history))
+    return JSONResponse(handle_ask(request.question, request.ai, request.history, request.rerank))
+
+
+@app.get("/api/ml/info")
+def api_ml_info() -> JSONResponse:
+    info = {
+        "ok": True,
+        "ready": _ml.ready,
+        "alpha": round(_ml.alpha, 2),
+        "model": _ml.model_path.name if _ml.ready else "",
+        "error": _ml.error,
+    }
+    metrics = _ml.metrics() if _ml.ready else {}
+    if metrics:
+        faq = metrics.get("faq_classifier", {})
+        topic = metrics.get("topic_classifier", {})
+        rerank = metrics.get("rerank", {})
+        info["metrics"] = {
+            "splits": metrics.get("splits", {}),
+            "faq_top1": faq.get("test", {}).get("top1"),
+            "faq_top3": faq.get("test", {}).get("top3"),
+            "topic_accuracy": topic.get("test", {}).get("accuracy"),
+            "rerank_test": rerank.get("test"),
+            "trained_at": metrics.get("generated_at", ""),
+        }
+    return JSONResponse(info)
 
 
 def _sse_event(payload: dict) -> str:
@@ -892,7 +965,7 @@ async def api_ask_stream(request: AskRequest, http_request: Request):
     async def event_stream():
         yield _sse_event({"type": "status", "message": "正在检索本地 FAQ…"})
         payload = await asyncio.to_thread(
-            handle_ask, request.question, request.ai, request.history
+            handle_ask, request.question, request.ai, request.history, request.rerank
         )
         if await http_request.is_disconnected():
             return

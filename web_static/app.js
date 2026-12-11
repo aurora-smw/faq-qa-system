@@ -18,6 +18,7 @@
   const newChatBtn = document.getElementById("newChatBtn");
   const toastEl = document.getElementById("toast");
   const aiBtn = document.getElementById("aiBtn");
+  const mlBtn = document.getElementById("mlBtn");
   const metricsBody = document.getElementById("evalBody");
   const kbSearch = document.getElementById("kbSearch");
   const kbChips = document.getElementById("kbChips");
@@ -36,6 +37,9 @@
   let metricsLoaded = false;
   let aiAvailable = false;
   let aiEnabled = false;
+  let mlAvailable = false;
+  let mlEnabled = false;
+  let mlAlpha = 0.6;
   let metricsRequest = null;
   let kbLoaded = false;
   let kbRequest = null;
@@ -618,7 +622,7 @@
             <span class="typing-dots"><i></i><i></i><i></i></span>
             <span class="thinking-copy">
               <span class="thinking-text">正在思考</span>
-              <span class="thinking-sub">${aiEnabled ? "检索 FAQ 并调用模型" : "检索本地 FAQ 知识库"}</span>
+              <span class="thinking-sub">${aiEnabled ? "检索 FAQ 并调用模型" : mlEnabled ? "检索 + 模型重排 Top-5" : "检索本地 FAQ 知识库"}</span>
             </span>
           </div>
         </div>
@@ -676,10 +680,14 @@
       ? data.candidates[0].source
       : "本地 FAQ";
     const sourceLabel = topSource + (data.answer_origin === "model" ? " · AI 润色" : "");
+    const mlTag = data.ml && data.ml.applied
+      ? `<span class="ml-pill" title="本地模型重排 Top-5 · 融合系数 α=${escapeHtml(data.ml.alpha)}${data.ml.top1_changed ? " · 已调整首选" : ""}">◈ 模型重排</span>`
+      : "";
     return `
       <div class="reveal-slot">
         <div class="answer-head">
           <span class="answer-label">匹配结果</span>
+          ${mlTag}
           <span class="confidence-pill ${escapeHtml(data.level)}">${escapeHtml(data.confidence)}</span>
         </div>
       </div>
@@ -739,6 +747,7 @@
         body: JSON.stringify({
           question: q,
           ai: aiEnabled ? 1 : 0,
+          rerank: mlEnabled ? 1 : 0,
           history: conversationHistory.slice(-6)
         }),
         signal: controller.signal
@@ -1021,6 +1030,49 @@
     }
   }
 
+  async function loadMlConfig() {
+    if (!mlBtn) return;
+    try {
+      const response = await fetch("/api/ml/info");
+      const data = await response.json();
+      mlAvailable = Boolean(data.ready);
+      mlAlpha = Number(data.alpha) || 0.6;
+      mlBtn.disabled = !mlAvailable;
+      mlBtn.classList.toggle("is-unavailable", !mlAvailable);
+      mlBtn.title = mlAvailable
+        ? "本地模型就绪：FAQ 意图分类 Top-3 " + Math.round(((data.metrics || {}).faq_top3 || 0) * 100) + "%，点击启用重排"
+        : "尚未训练模型，先在项目目录运行 py -3 train.py";
+      if (!mlAvailable) return;
+      const saved = window.localStorage.getItem("faq_ml_rerank") === "1";
+      mlEnabled = saved;
+      mlBtn.classList.toggle("is-on", mlEnabled);
+      mlBtn.setAttribute("aria-pressed", String(mlEnabled));
+      const label = mlBtn.querySelector(".ai-btn-label");
+      if (label) label.textContent = mlEnabled ? "重排已开" : "模型重排";
+    } catch (error) {
+      mlAvailable = false;
+      mlBtn.disabled = true;
+      mlBtn.classList.add("is-unavailable");
+      mlBtn.title = "无法读取本地模型信息";
+    }
+  }
+
+  if (mlBtn) {
+    mlBtn.addEventListener("click", () => {
+      if (!mlAvailable) {
+        showToast("尚未训练模型，先在项目目录运行 py -3 train.py");
+        return;
+      }
+      mlEnabled = !mlEnabled;
+      mlBtn.classList.toggle("is-on", mlEnabled);
+      mlBtn.setAttribute("aria-pressed", String(mlEnabled));
+      const label = mlBtn.querySelector(".ai-btn-label");
+      if (label) label.textContent = mlEnabled ? "重排已开" : "模型重排";
+      window.localStorage.setItem("faq_ml_rerank", mlEnabled ? "1" : "0");
+      showToast(mlEnabled ? "模型重排已开启：Top-5 候选按检索分与模型概率融合" : "已切回纯检索排序");
+    });
+  }
+
   if (aiBtn) {
     aiBtn.addEventListener("click", () => {
       if (!aiAvailable) {
@@ -1079,6 +1131,7 @@
   renderInspectorEmpty();
   autoResize();
   loadAiConfig();
+  loadMlConfig();
 
   window.addEventListener("hashchange", () => setView(viewFromHash(), { hash: false }));
   window.addEventListener("popstate", () => setView(viewFromHash(), { hash: false }));

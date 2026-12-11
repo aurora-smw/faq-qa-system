@@ -21,13 +21,16 @@ faq-qa-system-fixed/
 ├─ app.py
 ├─ web_demo.py
 ├─ evaluate.py
+├─ train.py
 ├─ requirements.txt
+├─ requirements-ml.txt
 ├─ README.md
 ├─ data/
 │  └─ faq_knowledge_base.csv
 ├─ src/
 │  ├─ data_utils.py
 │  ├─ retriever.py
+│  ├─ ml.py
 │  └─ __init__.py
 ├─ web_static/
 │  ├─ app.css
@@ -53,6 +56,7 @@ PPT 内容包括：
 - 项目背景与目标
 - 数据集建设：95 / 377 / 282
 - 字符级 IDF 轻量检索技术路线
+- 本地训练模型（FAQ/主题分类）与训练/验证/测试划分
 - 系统架构
 - App 式 Web Demo 交互
 - Top-3 候选解释
@@ -115,7 +119,9 @@ top3_accuracy: 0.9469
 mrr: 0.8714
 ```
 
-> 复核：2026-12-11 重新执行 `py -3 evaluate.py` 与 30 项单元测试，以上为本次实跑结果（标准问法 Top-1 93.68%，别名问法 Top-1 76.95%）。
+> 复核：2026-12-11 重新执行 `py -3 evaluate.py` 与 35 项单元测试，以上为本次实跑结果（标准问法 Top-1 93.68%，别名问法 Top-1 76.95%）。
+
+本地训练模型（`py -3 train.py`，测试集）：FAQ 分类 Top-1 **61.05%** / Top-3 **74.74%**，主题分类准确率 **82.11%**，重排 Top-1 **74.74% → 76.84%**；划分 187/95/95，测试集覆盖 95/95 个 FAQ。
 
 Web Demo：
 
@@ -132,6 +138,7 @@ Top-3 候选返回：3 条（按 FAQ 去重）
 - [x] `data/faq_knowledge_base.csv` 已提交
 - [x] `web_demo.py` 已提交
 - [x] `src/` 源码已提交
+- [x] `train.py`、`src/ml.py` 与 `data/models/`、`data/splits/` 已提交
 - [x] `web_static/` 前端资源已提交
 - [x] `docs/` 文档已提交
 - [x] `FAQ-defense-final-submission.pptx` 已提交

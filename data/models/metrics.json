@@ -1,0 +1,230 @@
+{
+  "generated_at": "2026-12-11T21:57:32",
+  "seed": 42,
+  "splits": {
+    "train": 187,
+    "val": 95,
+    "test": 95,
+    "faq_total": 95,
+    "test_faq_coverage": 95
+  },
+  "features": {
+    "type": "char tf-idf 1-3 gram",
+    "dim": 1979
+  },
+  "faq_classifier": {
+    "C": 2.0,
+    "test": {
+      "top1": 0.6105,
+      "top3": 0.7474
+    },
+    "confusions": [
+      {
+        "true": 75,
+        "pred": 74,
+        "prob": 0.049
+      },
+      {
+        "true": 2,
+        "pred": 91,
+        "prob": 0.0484
+      },
+      {
+        "true": 15,
+        "pred": 28,
+        "prob": 0.044
+      },
+      {
+        "true": 60,
+        "pred": 59,
+        "prob": 0.0433
+      },
+      {
+        "true": 76,
+        "pred": 85,
+        "prob": 0.0373
+      },
+      {
+        "true": 5,
+        "pred": 25,
+        "prob": 0.0358
+      },
+      {
+        "true": 4,
+        "pred": 37,
+        "prob": 0.0328
+      },
+      {
+        "true": 45,
+        "pred": 33,
+        "prob": 0.0328
+      },
+      {
+        "true": 33,
+        "pred": 24,
+        "prob": 0.0319
+      },
+      {
+        "true": 38,
+        "pred": 24,
+        "prob": 0.0314
+      },
+      {
+        "true": 54,
+        "pred": 95,
+        "prob": 0.0314
+      },
+      {
+        "true": 62,
+        "pred": 9,
+        "prob": 0.0308
+      }
+    ]
+  },
+  "topic_classifier": {
+    "C": 16.0,
+    "test": {
+      "accuracy": 0.8211,
+      "macro_f1": 0.8191,
+      "per_topic": {
+        "aid": {
+          "title": "资助发展",
+          "test": 9,
+          "hit": 5,
+          "accuracy": 0.5556
+        },
+        "career": {
+          "title": "就业服务",
+          "test": 10,
+          "hit": 7,
+          "accuracy": 0.7
+        },
+        "health": {
+          "title": "心理医疗",
+          "test": 9,
+          "hit": 7,
+          "accuracy": 0.7778
+        },
+        "library": {
+          "title": "图书自习",
+          "test": 11,
+          "hit": 8,
+          "accuracy": 0.7273
+        },
+        "life": {
+          "title": "校园生活",
+          "test": 21,
+          "hit": 17,
+          "accuracy": 0.8095
+        },
+        "study": {
+          "title": "教务学习",
+          "test": 35,
+          "hit": 34,
+          "accuracy": 0.9714
+        }
+      }
+    }
+  },
+  "rerank": {
+    "enabled": true,
+    "alpha": 0.6,
+    "val": {
+      "alphas": [
+        {
+          "alpha": 0.0,
+          "base_top1": 0.7474,
+          "new_top1": 0.6316,
+          "base_top3": 0.9368,
+          "new_top3": 0.9053
+        },
+        {
+          "alpha": 0.1,
+          "base_top1": 0.7474,
+          "new_top1": 0.6526,
+          "base_top3": 0.9368,
+          "new_top3": 0.9474
+        },
+        {
+          "alpha": 0.2,
+          "base_top1": 0.7474,
+          "new_top1": 0.7053,
+          "base_top3": 0.9368,
+          "new_top3": 0.9368
+        },
+        {
+          "alpha": 0.3,
+          "base_top1": 0.7474,
+          "new_top1": 0.6947,
+          "base_top3": 0.9368,
+          "new_top3": 0.9579
+        },
+        {
+          "alpha": 0.4,
+          "base_top1": 0.7474,
+          "new_top1": 0.7263,
+          "base_top3": 0.9368,
+          "new_top3": 0.9579
+        },
+        {
+          "alpha": 0.5,
+          "base_top1": 0.7474,
+          "new_top1": 0.7474,
+          "base_top3": 0.9368,
+          "new_top3": 0.9579
+        },
+        {
+          "alpha": 0.6,
+          "base_top1": 0.7474,
+          "new_top1": 0.7579,
+          "base_top3": 0.9368,
+          "new_top3": 0.9579
+        },
+        {
+          "alpha": 0.7,
+          "base_top1": 0.7474,
+          "new_top1": 0.7474,
+          "base_top3": 0.9368,
+          "new_top3": 0.9368
+        },
+        {
+          "alpha": 0.8,
+          "base_top1": 0.7474,
+          "new_top1": 0.7368,
+          "base_top3": 0.9368,
+          "new_top3": 0.9368
+        },
+        {
+          "alpha": 0.9,
+          "base_top1": 0.7474,
+          "new_top1": 0.7368,
+          "base_top3": 0.9368,
+          "new_top3": 0.9368
+        },
+        {
+          "alpha": 1.0,
+          "base_top1": 0.7474,
+          "new_top1": 0.7474,
+          "base_top3": 0.9368,
+          "new_top3": 0.9368
+        }
+      ],
+      "best": {
+        "alpha": 0.6,
+        "base_top1": 0.7474,
+        "new_top1": 0.7579,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      }
+    },
+    "test": {
+      "alpha": 0.6,
+      "base_top1": 0.7474,
+      "new_top1": 0.7684,
+      "base_top3": 0.9158,
+      "new_top3": 0.9263
+    }
+  },
+  "model_file": "data/models/faq_clf.joblib",
+  "model_size_kb": 710.7
+}

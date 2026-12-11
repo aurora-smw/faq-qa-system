@@ -33,6 +33,7 @@ GitHub 同类校园 FAQ、轻量检索与 RAG 项目的对比、可借鉴点和�
 faq-qa-system/
 ├─ app.py                      # 命令行演示入口
 ├─ web_demo.py                 # FastAPI Web演示入口（含 SSE、反馈、后台管理、PWA 路由）
+├─ train.py                    # 本地训练：数据划分 + FAQ/主题分类 + 重排评估
 ├─ configure_ai.ps1            # 本地隐藏输入 DeepSeek Key 并重启
 ├─ Dockerfile                  # 容器镜像
 ├─ docker-compose.yml          # 一键启动 Compose 配置
@@ -48,6 +49,7 @@ faq-qa-system/
 ├─ tools/
 │  └─ build_eval_dashboard.py  # 生成效果评估页数据
 ├─ requirements.txt            # 依赖列表
+├─ requirements-ml.txt         # 可选：scikit-learn（本地训练与重排）
 ├─ .env.example                # 可选模型配置示例（不含真实 Key）
 ├─ README.md                   # 项目说明
 ├─ tests/
@@ -56,12 +58,15 @@ faq-qa-system/
 │  ├─ test_memory_feedback.py  # 多轮上下文、提示词与反馈测试
 │  ├─ test_guardrails.py       # 隐私、注入、超范围护栏测试
 │  ├─ test_admin.py            # 导入去重与管理审计测试
-│  └─ test_llm.py              # 可选模型适配与回退测试
+│  ├─ test_llm.py              # 可选模型适配与回退测试
+│  └─ test_ml.py               # 数据划分与模型重排测试（无 sklearn 时跳过）
 ├─ data/
 │  ├─ faq_knowledge_base.csv   # FAQ知识库
 │  ├─ query_aliases.json       # 校园简称/口语/错别字归一化规则
 │  ├─ eval_dashboard.json      # 效果评估页数据
-│  └─ pending_faqs.json        # 后台导入待审核（运行时生成）
+│  ├─ pending_faqs.json        # 后台导入待审核（运行时生成）
+│  ├─ splits/                  # 训练/验证/测试划分（train.py 生成）
+│  └─ models/                  # 本地模型 faq_clf.joblib 与 metrics.json
 ├─ docs/
 │  ├─ task-book.md
 │  ├─ report-template.md
@@ -76,6 +81,7 @@ faq-qa-system/
    ├─ guardrails.py            # 隐私、提示注入、超范围轻量护栏
    ├─ experiments.py           # 检索方案对比实验
    ├─ llm.py                   # 可选 OpenAI 兼容模型适配与回退
+   ├─ ml.py                    # 本地模型加载与 Top-5 重排（可选）
    └─ retriever.py             # 轻量FAQ检索器
 ```
 
@@ -109,7 +115,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计，共 30 项（新增 Web 页面 4 项）。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排，共 35 项（Web 页面 4 项、本地模型 5 项）。未安装 scikit-learn 时，模型相关 5 项会自动跳过，其余 30 项照常通过。
 
 ### Web Demo
 
@@ -155,6 +161,8 @@ docker run --rm -p 7860:7860 faq-qa-system
 
 ![知识库浏览页](docs/kb-preview.png)
 
+![本地模型重排](docs/ml-preview.png)
+
 ### 最新页面交互说明
 
 - 顶部为功能导航（智能问答 / 知识库 / 效果评估 / 反馈统计 / 关于），点击标签切换对应界面；地址栏 hash（如 `#/kb`）可直达、可刷新、可后退。
@@ -170,6 +178,7 @@ docker run --rm -p 7860:7860 faq-qa-system
 - 右侧独立展示最高相似度、置信度标签和 Top-3 候选问题；点击候选问题可填入输入框继续追问。
 - 匹配结果旁显示“来源 · 标准问法 / 扩展问法”，让答案的命中依据更直观。
 - 检索前会做全半角/大小写/标点归一化，并通过 `data/query_aliases.json` 处理“成绩在哪看”“寝室”“饭卡”“咋办”等校园简称和口语表达。
+- 顶部“模型重排”按钮默认关闭；开启后检索 Top-5 候选会经本地模型打分，与检索相似度按 α=0.6 融合，回答卡片显示“◈ 模型重排”徽标，模型缺失时按钮自动禁用。
 - 移动端把知识主题压缩为顶部横向标签，输入框固定在底部，并预留安全区，窄屏下也能连续提问。
 - 页面提供“清除对话”按钮，可清空问答历史、候选区和输入框，恢复欢迎页。
 - “知识库”页按主题 chips 筛选，支持按问题/答案/别名关键词搜索；卡片上的“去提问”会跳回问答页并填入问题。
@@ -245,6 +254,32 @@ docker run --rm -p 7860:7860 faq-qa-system
 | Top-3 准确率 | 94.69% | 98.95% | 93.26% |
 | MRR | 0.8714 | 0.9632 | 0.8404 |
 
+### 本地训练模型与数据划分
+
+`train.py` 用 scikit-learn 在本机训练一个轻量意图分类模型（无需联网、无需 GPU），并把 95 个 FAQ 的 377 条问答样本做可复现的训练/验证/测试划分：
+
+| 项目 | 数值 |
+| --- | ---: |
+| 标准问题 / 问法样本 | 95 / 282 |
+| 展开样本 | 377 |
+| 训练集 / 验证集 / 测试集 | 187 / 95 / 95 |
+| 测试集 FAQ 覆盖 | 95 / 95 |
+| FAQ 分类 Top-1 / Top-3（测试集） | 61.05% / 74.74% |
+| 主题分类准确率（测试集） | 82.11% |
+| 测试集重排 Top-1（α=0.6，排除自命中） | 74.74% → 76.84% |
+
+- 特征：字符 1–3 gram TF-IDF，只用训练集拟合，验证/测试集只 transform，避免信息泄漏。
+- 划分：按 FAQ 分层、固定随机种子；每个 FAQ 至少 1 条进训练集，测试集每个 FAQ 1 条且优先取“问法样本”，用来检验对改写问法的泛化。
+- 训练产物：`data/splits/{train,val,test}.jsonl`、`data/models/faq_clf.joblib`、`data/models/metrics.json`。
+- 优化目标在验证集上选：正则化强度 C 与重排融合系数 α；测试集只做最终报告，不参与调参。
+- 线上用法：Web Demo 顶部“模型重排”按钮（默认关闭，可在“独立展示”里看到 Top-3 候选变化）；`/api/ask` 支持 `rerank` 参数，`/api/ml/info` 返回模型就绪状态与指标。
+
+```bash
+py -3 -m pip install -r requirements-ml.txt   # 可选：安装 scikit-learn
+py -3 train.py                                # 生成划分 + 训练 + 评估
+py -3 train.py --seed 42                      # 指定划分随机种子
+```
+
 ### 效果评估页
 
 点击顶部导航“效果评估”，或直接访问 `http://127.0.0.1:7860/?metrics=1`，可打开效果评估页。页面数据由 `tools/build_eval_dashboard.py` 生成 `data/eval_dashboard.json`，前端读取后绘制：
@@ -256,7 +291,7 @@ docker run --rm -p 7860:7860 faq-qa-system
 
 ![效果评估页](docs/eval-preview.png)
 
-> 说明：本项目是轻量检索系统，不是训练式模型，因此展示的是离线检索指标曲线，不是 loss/epoch 训练曲线。
+> 说明：本页展示的是轻量检索的离线留一法指标曲线；本地训练模型的指标见下方“本地训练模型与数据划分”。
 
 ### 可选接入大模型（默认关闭）
 
@@ -357,4 +392,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果评估页、多视图玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；30 项单元测试通过。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型与可复现数据划分已落地，35 项单元测试通过（无 scikit-learn 时自动跳过 5 项模型用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
