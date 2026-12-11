@@ -1,0 +1,13 @@
+{
+  "models": [
+    {
+      "name": "faq_clf",
+      "file": "faq_clf.joblib",
+      "size": 727719,
+      "created": "2026-12-11 23:13:05",
+      "kind": "tfidf_lr",
+      "note": "默认模型（train.py 生成）"
+    }
+  ],
+  "current": "faq_clf.joblib"
+}

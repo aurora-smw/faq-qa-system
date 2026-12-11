@@ -19,6 +19,7 @@ from src.data_utils import expand_questions, load_faq
 from src.guardrails import inspect_question
 from src.llm import generate_answer as generate_ai_answer, get_ai_config
 from src.ml import ModelReranker
+from src.training_platform import PLATFORM
 from src.retriever import FAQRetriever
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -673,25 +674,45 @@ def render_page() -> str:
         <style>{page_css}</style>
       </head>
       <body>
-        <header class="topnav" id="topNav">
-          <div class="topnav-inner">
-            <a class="nav-brand" href="#/ask" aria-label="FAQ 智答首页">
-              <span class="nav-brand-logo">✦</span>
-              <span class="nav-brand-copy">
-                <strong>FAQ 智答</strong>
-                <small>Campus Knowledge Assistant</small>
-              </span>
+        <div class="app">
+          <aside class="side" aria-label="主导航">
+            <a class="side-brand" href="#/ask">
+              <span class="side-logo">✦</span>
+              <span class="side-brand-copy"><strong>FAQ 智答</strong><small>问答 · 训练 · 评估平台</small></span>
             </a>
-            <nav class="nav-tabs" aria-label="功能导航">
-              <a class="nav-tab is-active" href="#/ask" data-view="ask" aria-current="page">智能问答</a>
-              <a class="nav-tab" href="#/kb" data-view="kb">知识库</a>
-              <a class="nav-tab" href="#/eval" data-view="eval">效果评估</a>
-              <a class="nav-tab" href="#/fb" data-view="fb">反馈统计</a>
-              <a class="nav-tab" href="#/about" data-view="about">关于</a>
-            </nav>
-            <a class="nav-admin" href="/admin" target="_blank" rel="noopener">管理后台 ↗</a>
-          </div>
-        </header>
+            <div class="side-scroll">
+              <p class="side-label">问答中心</p>
+              <nav class="side-nav">
+                <a class="side-item is-active" href="#/ask" data-view="ask"><span class="si-ico c-purple">◈</span>智能问答</a>
+                <a class="side-item" href="#/kb" data-view="kb"><span class="si-ico c-blue">▤</span>知识库</a>
+              </nav>
+              <p class="side-label">效果与反馈</p>
+              <nav class="side-nav">
+                <a class="side-item" href="#/eval" data-view="eval"><span class="si-ico c-green">◎</span>效果评估</a>
+                <a class="side-item" href="#/fb" data-view="fb"><span class="si-ico c-amber">◔</span>反馈统计</a>
+              </nav>
+              <p class="side-label">模型训练</p>
+              <nav class="side-nav">
+                <a class="side-item" href="#/train-data" data-view="train-data"><span class="si-ico c-teal">❏</span>数据管理</a>
+                <a class="side-item" href="#/train-config" data-view="train-config"><span class="si-ico c-violet">⚙</span>模型配置</a>
+                <a class="side-item" href="#/train-train" data-view="train-train"><span class="si-ico c-orange">▶</span>训练管理</a>
+                <a class="side-item" href="#/train-models" data-view="train-models"><span class="si-ico c-pink">▣</span>模型管理</a>
+                <a class="side-item" href="#/train-predict" data-view="train-predict"><span class="si-ico c-cyan">⌕</span>推理预测</a>
+              </nav>
+              <p class="side-label">系统</p>
+              <nav class="side-nav">
+                <a class="side-item" href="#/about" data-view="about"><span class="si-ico c-slate">◐</span>关于本项目</a>
+                <a class="side-item" href="/admin" target="_blank" rel="noopener"><span class="si-ico c-slate">↗</span>管理后台</a>
+              </nav>
+            </div>
+            <div class="side-env">
+              <p class="side-env-title"><span class="status-dot"></span>本地环境</p>
+              <p class="side-env-row"><span>Python</span><b>3.x</b></p>
+              <p class="side-env-row"><span>检索</span><b>字符 TF-IDF</b></p>
+              <p class="side-env-row"><span>模型</span><b>TF-IDF + LR</b></p>
+              <p class="side-env-row"><span>知识库</span><b>{FAQ_COUNT} FAQ</b></p>
+            </div>
+          </aside>
 
         <main id="views" class="views">
           <section id="view-ask" class="view is-active" data-view="ask">
@@ -835,6 +856,170 @@ def render_page() -> str:
             <div id="fbRecent" class="fb-recent"></div>
           </section>
 
+          <section id="view-train-data" class="view page" data-view="train-data">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Dataset</span>
+                <h1>数据管理</h1>
+                <p>把 95 条标准 FAQ 展开成问法样本，按 70 / 15 / 15 划分训练、验证、测试集，固定种子可复现。</p>
+              </div>
+              <span id="dataSplitMeta" class="page-chip">固定种子 42</span>
+            </header>
+            <div class="train-grid">
+              <article class="card">
+                <h2 class="card-title">数据集预览</h2>
+                <div id="trainTopics" class="dataset-preview"></div>
+                <div id="trainPreview" class="preview-table"></div>
+                <p class="card-note">每条样本 = (问题文本, FAQ 编号)；验证集用于选正则强度，测试集只在最后评估时使用。</p>
+              </article>
+              <article class="card">
+                <h2 class="card-title">数据划分</h2>
+                <div class="split-row">
+                  <label>训练集比例 <span id="splitTrainValue">70%</span>
+                    <input id="splitTrain" type="range" min="50" max="80" step="5" value="70" />
+                  </label>
+                  <label>验证集比例 <span id="splitValValue">15%</span>
+                    <input id="splitVal" type="range" min="5" max="25" step="5" value="15" />
+                  </label>
+                  <label>测试集比例 <span id="splitTestValue">15%</span>
+                    <input id="splitTest" type="range" min="5" max="25" step="5" value="15" />
+                  </label>
+                </div>
+                <div class="split-foot">
+                  <label class="field-inline">Batch Size
+                    <select id="batchSize"><option>8</option><option>16</option><option>32</option></select>
+                  </label>
+                  <button id="runSplitBtn" class="btn-primary" type="button">执行划分</button>
+                </div>
+                <div id="splitCounts" class="count-cards"></div>
+              </article>
+              <article class="card">
+                <h2 class="card-title">数据增强设置</h2>
+                <label class="switch-row"><input id="augmentToggle" type="checkbox" checked /> 启用增强（同义问法替换，仅训练集）</label>
+                <p class="card-note">数据增强可提升模型泛化能力；本项目的问法样本已覆盖同义表达，默认不额外合成。</p>
+              </article>
+            </div>
+          </section>
+
+          <section id="view-train-config" class="view page" data-view="train-config">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Model Config</span>
+                <h1>模型配置</h1>
+                <p>选择本地模型与正则强度；验证集上扫描候选参数，测试集不参与选择。</p>
+              </div>
+            </header>
+            <div class="train-grid">
+              <article class="card">
+                <h2 class="card-title">选择模型</h2>
+                <div id="trainKinds" class="model-kinds"></div>
+              </article>
+              <article class="card">
+                <h2 class="card-title">参数选择</h2>
+                <label class="field">参数
+                  <select id="paramSelect"></select>
+                </label>
+                <p id="paramHint" class="card-note"></p>
+                <button id="applyConfigBtn" class="btn-primary" type="button">保存配置</button>
+              </article>
+              <article class="card card-wide">
+                <h2 class="card-title">模型结构摘要</h2>
+                <pre id="modelSummary" class="code-block"></pre>
+              </article>
+            </div>
+          </section>
+
+          <section id="view-train-train" class="view page" data-view="train-train">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Training</span>
+                <h1>训练管理</h1>
+                <p>训练在后台线程执行，逐轮更新训练 / 验证损失与准确率；可随时停止，进度与日志实时刷新。</p>
+              </div>
+              <span id="trainRunBadge" class="page-chip">未开始</span>
+            </header>
+            <div class="train-grid">
+              <article class="card">
+                <h2 class="card-title">训练控制</h2>
+                <div class="train-actions">
+                  <button id="startTrainBtn" class="btn-primary" type="button">开始训练</button>
+                  <button id="stopTrainBtn" class="btn-danger" type="button">停止训练</button>
+                </div>
+                <p id="trainStage" class="card-note">尚未开始训练</p>
+                <div class="progress"><div id="trainProgress" class="progress-bar" style="width:0%"></div></div>
+                <p id="trainProgressText" class="card-note">0 / 0</p>
+              </article>
+              <article class="card">
+                <h2 class="card-title">训练结果</h2>
+                <div id="trainResult" class="train-result"><p class="card-note">训练完成后展示验证集与测试集指标、主题准确率与模型大小。</p></div>
+              </article>
+              <article class="card card-wide">
+                <h2 class="card-title">损失曲线</h2>
+                <div id="trainChart" class="train-chart"></div>
+                <p class="card-note">横轴为扫描轮次；对数损失越低越好，验证损失上升到一定程度说明开始过拟合。</p>
+              </article>
+              <article class="card card-wide">
+                <h2 class="card-title">训练日志</h2>
+                <ol id="trainLogs" class="log-list"></ol>
+              </article>
+            </div>
+          </section>
+
+          <section id="view-train-models" class="view page" data-view="train-models">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Models</span>
+                <h1>模型管理</h1>
+                <p>保存当前训练结果、导出 ONNX 格式，或加载历史模型替换问答重排使用的模型。</p>
+              </div>
+            </header>
+            <div class="train-grid">
+              <article class="card">
+                <h2 class="card-title">保存当前模型</h2>
+                <p class="card-note">将当前训练好的模型保存为 joblib 文件（包含向量器、分类器与所选参数）。</p>
+                <div class="field-row">
+                  <input id="modelName" type="text" placeholder="输入模型名称（如 faq_lr_c2）" />
+                  <button id="saveModelBtn" class="btn-primary" type="button">保存模型</button>
+                </div>
+              </article>
+              <article class="card">
+                <h2 class="card-title">导出 ONNX 格式</h2>
+                <p class="card-note">可选：把线性模型导出为 ONNX（依赖 skl2onnx），便于跨平台部署。</p>
+                <div class="field-row">
+                  <input id="onnxName" type="text" placeholder="输入 ONNX 模型名称" />
+                  <button id="exportOnnxBtn" class="btn-secondary" type="button">导出 ONNX</button>
+                </div>
+              </article>
+              <article class="card card-wide">
+                <h2 class="card-title">已保存模型列表</h2>
+                <div id="modelRows" class="model-rows"></div>
+              </article>
+            </div>
+          </section>
+
+          <section id="view-train-predict" class="view page" data-view="train-predict">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Inference</span>
+                <h1>推理预测</h1>
+                <p>输入一个校园问题，用当前模型给出最可能的 FAQ 类别、Top-3 候选与置信度。</p>
+              </div>
+            </header>
+            <div class="train-grid">
+              <article class="card">
+                <h2 class="card-title">输入问题</h2>
+                <textarea id="predictInput" rows="3" placeholder="例如：图书馆借的书可以续借吗？"></textarea>
+                <div class="split-foot">
+                  <button id="predictBtn" class="btn-primary" type="button">开始预测</button>
+                </div>
+              </article>
+              <article class="card card-wide">
+                <h2 class="card-title">预测结果</h2>
+                <div id="predictResult" class="train-result"><p class="card-note">输入问题后展示预测类别与 Top-3 候选。</p></div>
+              </article>
+            </div>
+          </section>
+
           <section id="view-about" class="view page" data-view="about">
             <header class="page-head">
               <div>
@@ -857,6 +1042,7 @@ def render_page() -> str:
             <p class="about-note">本地运行 · 无需上传数据 · 可用手机浏览器「添加到主屏幕」。</p>
           </section>
         </main>
+        </div>
 
         <div id="toast" class="toast" role="status"></div>
         <script>window.FAQ_TOPICS = {topic_json};</script>
@@ -929,6 +1115,87 @@ def api_ask(question: str = "", ai: int = 0, rerank: int = 0) -> JSONResponse:
 @app.post("/api/ask")
 def api_ask_post(request: AskRequest) -> JSONResponse:
     return JSONResponse(handle_ask(request.question, request.ai, request.history, request.rerank))
+
+
+@app.get("/api/train/state")
+def api_train_state() -> JSONResponse:
+    return JSONResponse(PLATFORM.snapshot())
+
+
+@app.post("/api/train/dataset")
+async def api_train_dataset(request: Request) -> JSONResponse:
+    payload = await request.json()
+    ratio = payload.get("ratio") or {}
+    seed = int(payload.get("seed") or 42)
+    try:
+        return JSONResponse(PLATFORM.set_split(ratio, seed))
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse({"ok": False, "message": f"划分失败：{exc}"})
+
+
+@app.get("/api/train/options")
+def api_train_options() -> JSONResponse:
+    return JSONResponse(PLATFORM.options())
+
+
+@app.post("/api/train/config")
+async def api_train_config(request: Request) -> JSONResponse:
+    payload = await request.json()
+    return JSONResponse(PLATFORM.set_config(payload.get("kind", ""), payload.get("param")))
+
+
+@app.post("/api/train/start")
+def api_train_start() -> JSONResponse:
+    return JSONResponse(PLATFORM.start())
+
+
+@app.post("/api/train/stop")
+def api_train_stop() -> JSONResponse:
+    return JSONResponse(PLATFORM.stop())
+
+
+@app.get("/api/train/models")
+def api_train_models() -> JSONResponse:
+    return JSONResponse(PLATFORM.list_models())
+
+
+@app.post("/api/train/models/save")
+async def api_train_models_save(request: Request) -> JSONResponse:
+    payload = await request.json()
+    return JSONResponse(PLATFORM.save_model(payload.get("name", "")))
+
+
+@app.post("/api/train/models/load")
+async def api_train_models_load(request: Request) -> JSONResponse:
+    payload = await request.json()
+    return JSONResponse(PLATFORM.load_model(payload.get("file", "")))
+
+
+@app.post("/api/train/models/delete")
+async def api_train_models_delete(request: Request) -> JSONResponse:
+    payload = await request.json()
+    return JSONResponse(PLATFORM.delete_model(payload.get("file", "")))
+
+
+@app.get("/api/train/models/download")
+def api_train_models_download(file: str = "") -> FileResponse:
+    path = BASE_DIR / "data" / "models" / Path(file).name
+    if not path.exists():
+        return JSONResponse({"ok": False, "message": "模型不存在"}, status_code=404)
+    return FileResponse(path, filename=path.name, media_type="application/octet-stream")
+
+
+@app.post("/api/train/onnx")
+async def api_train_onnx(request: Request) -> JSONResponse:
+    raw = await request.body()
+    payload = json.loads(raw.decode("utf-8")) if raw else {}
+    return JSONResponse(PLATFORM.export_onnx(payload.get("file", "")))
+
+
+@app.post("/api/train/predict")
+async def api_train_predict(request: Request) -> JSONResponse:
+    payload = await request.json()
+    return JSONResponse(PLATFORM.predict(str(payload.get("question", ""))))
 
 
 @app.get("/api/ml/info")

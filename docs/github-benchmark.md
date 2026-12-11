@@ -186,7 +186,7 @@
 | 查询归一化 | 新增 `data/query_aliases.json`，处理校园简称、错别字、全半角；检索前归一化 | 别名 Top-1 相对当前 76.95% 有提升；原有测试全过 |
 | 反馈闭环 | 新增 `/api/feedback`，写 `data/feedback.jsonl`；结果卡增加“有帮助/没帮助” | 反馈可落盘；反馈统计页能看到满意度 |
 
-> 2026-12-11 状态：P0 三项均已落地，P1 的 SSE/停止、CSV 导入/审核、轻量护栏也已实现；并补齐本地训练模型与可复现数据划分（`train.py`、`src/ml.py`）。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback`、`/api/ask/stream`、`/admin` 和 `src/guardrails.py`；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714。本地模型在测试集上 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，重排 Top-1 74.74% → 76.84%；36 项测试通过。
+> 2026-12-11 状态：P0 三项均已落地，P1 的 SSE/停止、CSV 导入/审核、轻量护栏也已实现；并补齐本地训练模型与可复现数据划分（`train.py`、`src/ml.py`）。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback`、`/api/ask/stream`、`/admin` 和 `src/guardrails.py`；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714。本地模型在测试集上 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，重排 Top-1 74.74% → 76.84%；43 项测试通过。
 
 ### P1：2–4 天，提升演示完成度
 

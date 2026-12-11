@@ -28,7 +28,7 @@
   const fbRecent = document.getElementById("fbRecent");
   const fbRefresh = document.getElementById("fbRefresh");
   const MIN_THINKING_MS = 620;
-  const VIEW_NAMES = ["ask", "kb", "eval", "fb", "about"];
+  const VIEW_NAMES = ["ask", "kb", "eval", "fb", "about", "train-data", "train-config", "train-train", "train-models", "train-predict"];
 
   let activeTopic = TOPICS.length ? TOPICS[0].key : "";
   let isAsking = false;
@@ -180,7 +180,7 @@
     </svg>`;
   }
 
-  function curveChart({ aria, series, xTicks, yMin = 0, yMax = 1 }) {
+  function curveChart({ aria, series, xTicks, yMin = 0, yMax = 1, percent = true }) {
     const width = 640;
     const height = 240;
     const pad = { left: 44, right: 16, top: 18, bottom: 32 };
@@ -195,7 +195,7 @@
       const value = yMin + ratio * (yMax - yMin);
       return `
       <line class="chart-grid-line" x1="${pad.left}" y1="${y(value)}" x2="${width - pad.right}" y2="${y(value)}"></line>
-      <text class="chart-tick" x="${pad.left - 8}" y="${y(value) + 3}" text-anchor="end">${pct(value)}%</text>`;
+      <text class="chart-tick" x="${pad.left - 8}" y="${y(value) + 3}" text-anchor="end">${percent ? pct(value) + "%" : Number(value).toFixed(2)}</text>`;
     }).join("");
     const ticks = (xTicks || []).map((item) => `
       <text class="chart-method" x="${x(item.value)}" y="${height - 10}" text-anchor="middle">${escapeHtml(item.label)}</text>`).join("");
@@ -397,13 +397,17 @@
     document.querySelectorAll(".view").forEach((section) => {
       section.classList.toggle("is-active", section.dataset.view === next);
     });
-    document.querySelectorAll(".nav-tab").forEach((tab) => {
+    document.querySelectorAll(".nav-tab, .side-item").forEach((tab) => {
       const isCurrent = tab.dataset.view === next;
       tab.classList.toggle("is-active", isCurrent);
       if (isCurrent) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
     });
-    const titles = { ask: "智能问答", kb: "知识库浏览", eval: "效果评估", fb: "反馈统计", about: "关于本项目" };
+    const titles = {
+      ask: "智能问答", kb: "知识库浏览", eval: "效果评估", fb: "反馈统计", about: "关于本项目",
+      "train-data": "数据管理", "train-config": "模型配置", "train-train": "训练管理",
+      "train-models": "模型管理", "train-predict": "推理预测",
+    };
     document.title = (titles[next] || "智能问答") + " · 校园 FAQ 智能助理";
     if (opts.hash !== false) {
       const hash = "#/" + next;
@@ -412,6 +416,8 @@
     if (next === "kb") loadKnowledgeBase();
     if (next === "eval") loadMetrics();
     if (next === "fb") loadFeedbackPage();
+    if (next.indexOf("train-") === 0) loadTrainView(next);
+    if (next !== "train-train" && typeof stopTrainPolling === "function") stopTrainPolling();
     if (opts.scroll !== false) window.scrollTo({ top: 0, behavior: "auto" });
   }
 
@@ -1213,6 +1219,449 @@
   if (fbSummary) {
     fbSummary.addEventListener("click", (event) => {
       if (event.target.closest("[data-retry-fb]")) loadFeedbackPage();
+    });
+  }
+
+  /* ===== 模型训练平台（数据 / 配置 / 训练 / 模型 / 推理） ===== */
+  let trainState = null;
+  let trainOptions = null;
+  let trainKind = "tfidf_lr";
+  let trainParam = "";
+  let trainPollTimer = null;
+  let trainLoading = false;
+
+  function trainEl(id) { return document.getElementById(id); }
+
+  async function trainApi(url, options) {
+    const response = await fetch(url, options);
+    let data = {};
+    try { data = await response.json(); } catch (error) { data = {}; }
+    if (!response.ok || data.ok === false) throw new Error(data.message || ("HTTP " + response.status));
+    return data;
+  }
+
+  function postJson(url, payload) {
+    return trainApi(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {}),
+    });
+  }
+
+  function loadTrainView(name) {
+    if (name === "train-data") {
+      loadTrainState().then(renderDatasetView).catch(showTrainError);
+    } else if (name === "train-config") {
+      loadConfigPage();
+    } else if (name === "train-train") {
+      loadTrainState().then(renderTrainPage).catch(showTrainError).finally(startTrainPolling);
+    } else if (name === "train-models") {
+      loadModelsPage();
+    }
+  }
+
+  function showTrainError(error) {
+    const box = trainEl("trainResult");
+    if (box) box.innerHTML = '<p class="card-note">加载失败：' + escapeHtml(error.message) + "</p>";
+  }
+
+  async function loadTrainState() {
+    trainState = await trainApi("/api/train/state");
+    return trainState;
+  }
+
+  function renderDatasetView() {
+    const topicsEl = trainEl("trainTopics");
+    const previewEl = trainEl("trainPreview");
+    if (!trainState) return;
+    const datasetTopics = (trainState.dataset && trainState.dataset.topics) || [];
+    if (topicsEl) {
+      topicsEl.innerHTML = datasetTopics.map((topic) => (
+        '<span class="dataset-chip">' + escapeHtml(topic.title) + " <em>" + (topic.count || 0) + "</em></span>"
+      )).join("");
+    }
+    if (previewEl) {
+      const rows = (trainState.dataset && trainState.dataset.preview) || [];
+      previewEl.innerHTML = '<div class="preview-head"><span>问题文本</span><span>FAQ</span><span>来源</span></div>' + rows.map((row) => (
+        '<div class="preview-row"><span>' + escapeHtml(row.text) + "</span><span>FAQ " + escapeHtml(String(row.faq)) + "</span><span>" + (row.source === "alias" ? "同义问法" : "标准问题") + "</span></div>"
+      )).join("");
+    }
+    const dataset = trainState.dataset || {};
+    if (trainEl("dataSplitMeta")) trainEl("dataSplitMeta").textContent = "固定种子 " + (dataset.seed || 42);
+    const counts = dataset.splits || {};
+    const box = trainEl("splitCounts");
+    if (box) {
+      box.innerHTML = [
+        ["train", "训练集"], ["val", "验证集"], ["test", "测试集"],
+      ].map(([key, label]) => (
+        '<div class="count-card"><strong>' + (counts[key] || 0) + "</strong><small>" + label + "</small></div>"
+      )).join("");
+    }
+    const ratio = dataset.ratio || { train: 0.7, val: 0.15, test: 0.15 };
+    setSplitSliders(Math.round(ratio.train * 100), Math.round(ratio.val * 100), Math.round(ratio.test * 100));
+  }
+
+  function setSplitSliders(train, val, test) {
+    const pairs = [["splitTrain", train], ["splitVal", val], ["splitTest", test]];
+    pairs.forEach(([id, value]) => {
+      const el = trainEl(id);
+      if (el) el.value = String(value);
+      const label = trainEl(id + "Value");
+      if (label) label.textContent = value + "%";
+    });
+  }
+
+  function readSplit() {
+    return {
+      train: Number((trainEl("splitTrain") || {}).value || 70),
+      val: Number((trainEl("splitVal") || {}).value || 15),
+      test: Number((trainEl("splitTest") || {}).value || 15),
+    };
+  }
+
+  function normaliseSplit(changed) {
+    let parts = readSplit();
+    const total = parts.train + parts.val + parts.test;
+    if (total !== 100) {
+      const keys = ["train", "val", "test"].filter((key) => key !== changed);
+      let gap = 100 - parts[changed];
+      const rest = keys.reduce((sum, key) => sum + parts[key], 0) || 1;
+      keys.forEach((key, index) => {
+        const value = index === keys.length - 1 ? gap : Math.round((parts[key] / rest) * gap / 5) * 5;
+        parts[key] = value;
+        gap -= value;
+      });
+    }
+    setSplitSliders(parts.train, parts.val, parts.test);
+    return parts;
+  }
+
+  async function runSplit() {
+    const parts = normaliseSplit("train");
+    const ratio = { train: parts.train / 100, val: parts.val / 100, test: parts.test / 100 };
+    try {
+      trainState = await postJson("/api/train/dataset", { ratio: ratio, seed: 42 });
+      renderDatasetView();
+      showToast("已按 " + parts.train + " / " + parts.val + " / " + parts.test + " 重新划分数据集");
+    } catch (error) {
+      showToast("划分失败：" + error.message);
+    }
+  }
+
+  async function loadConfigPage() {
+    try {
+      if (!trainOptions) trainOptions = await trainApi("/api/train/options");
+      const kinds = trainOptions.kinds || [];
+      const box = trainEl("trainKinds");
+      if (box) {
+        box.innerHTML = kinds.map((kind) => (
+          '<button class="model-kind' + (kind.key === trainKind ? " is-active" : "") + '" type="button" data-kind="' +
+          escapeHtml(kind.key) + '"><strong>' + escapeHtml(kind.label) + "</strong><small>" + escapeHtml(kind.desc) + "</small></button>"
+        )).join("");
+      }
+      const current = kinds.find((kind) => kind.key === trainKind) || kinds[0];
+      if (current) {
+        trainKind = current.key;
+        trainParam = String(current.candidates[Math.floor(current.candidates.length / 2)] || "");
+        const select = trainEl("paramSelect");
+        if (select) {
+          select.innerHTML = current.candidates.map((value) => (
+            '<option value="' + value + '">' + value + "</option>"
+          )).join("");
+          select.value = trainParam;
+        }
+        if (trainEl("paramHint")) trainEl("paramHint").textContent = "候选：" + current.candidates.join(" / ");
+        renderSummary(current);
+      }
+    } catch (error) {
+      showToast("模型配置加载失败：" + error.message);
+    }
+  }
+
+  function renderSummary(kind) {
+    const box = trainEl("modelSummary");
+    if (!box) return;
+    const lines = [
+      "TfidfVectorizer(analyzer='char', ngram_range=(1, 3), sublinear_tf=True, min_df=1, norm='l2')",
+      "  → 字符级 TF-IDF 向量（由 95 条 FAQ 的问法样本拟合，维度约 1979）",
+    ];
+    if (kind.key === "tfidf_lr") {
+      lines.push("LogisticRegression(C=" + trainParam + ", max_iter=1000, solver='lbfgs', multi_class='multinomial')");
+      lines.push("  → 概率输出 95 个 FAQ 类别，按验证集选择 C");
+    } else if (kind.key === "tfidf_rf") {
+      lines.push("RandomForestClassifier(n_estimators=" + trainParam + ", random_state=42, n_jobs=-1)");
+      lines.push("  → 多棵决策树投票，抗噪声但可解释性弱于线性模型");
+    } else {
+      lines.push("KNeighborsClassifier(n_neighbors=" + trainParam + ", metric='cosine', weights='distance')");
+      lines.push("  → 余弦 KNN，直接复用向量器输出");
+    }
+    lines.push("输出：FAQ 分类概率 → 与检索分按 α 融合重排 Top-5");
+    box.textContent = lines.join("\n");
+  }
+
+  async function applyConfig() {
+    try {
+      trainOptions = await postJson("/api/train/config", { kind: trainKind, param: Number(trainParam) });
+      showToast("配置已保存：" + trainKind + " / " + trainParam);
+    } catch (error) {
+      showToast("配置保存失败：" + error.message);
+    }
+  }
+
+  function renderTrainPage() {
+    if (!trainState) return;
+    const status = trainState.running ? "训练中" : (trainState.status === "done" ? "已完成" : (trainState.status === "stopped" ? "已停止" : "未开始"));
+    if (trainEl("trainRunBadge")) trainEl("trainRunBadge").textContent = status;
+    if (trainEl("trainStage")) trainEl("trainStage").textContent = trainState.stage || "尚未开始训练";
+    const progress = Math.round((Number(trainState.progress) || 0) * 100);
+    if (trainEl("trainProgress")) trainEl("trainProgress").style.width = Math.max(2, progress) + "%";
+    const curve = Array.isArray(trainState.curve) ? trainState.curve : [];
+    if (trainEl("trainProgressText")) {
+      trainEl("trainProgressText").textContent = curve.length ? ("已扫描 " + curve.length + " 组参数 · " + progress + "%") : (progress + "%");
+    }
+    if (trainEl("startTrainBtn")) trainEl("startTrainBtn").disabled = !!trainState.running;
+    if (trainEl("stopTrainBtn")) trainEl("stopTrainBtn").disabled = !trainState.running;
+    renderLogs(trainState.logs || []);
+    renderTrainChart(curve);
+    renderResultPanel(trainState.result);
+  }
+
+  function renderLogs(logs) {
+    const box = trainEl("trainLogs");
+    if (!box) return;
+    box.innerHTML = logs.map((row) => (
+      '<li class="' + (row.kind === "error" ? "is-error" : row.kind === "done" ? "is-done" : "") + '">' + escapeHtml(row.text) + "</li>"
+    )).join("");
+  }
+
+  function renderTrainChart(curve) {
+    const box = trainEl("trainChart");
+    if (!box) return;
+    if (!curve.length) {
+      box.innerHTML = '<p class="card-note">开始训练后展示训练 / 验证损失曲线。</p>';
+      return;
+    }
+    const maxLoss = Math.max.apply(null, curve.map((row) => Math.max(row.train_loss, row.val_loss))) * 1.1 || 1;
+    const svg = curveChart({
+      aria: "训练与验证损失曲线",
+      series: [
+        { name: "训练损失", color: "#6d5bd0", points: curve.map((row) => ({ x: row.step, y: row.train_loss })) },
+        { name: "验证损失", color: "#e0793c", points: curve.map((row) => ({ x: row.step, y: row.val_loss })) },
+      ],
+      xTicks: curve.map((row) => ({ value: row.step, label: String(row.param) })),
+      yMin: 0,
+      yMax: maxLoss,
+      percent: false,
+    });
+    box.innerHTML = '<div class="metrics-legend"><span><i style="background:#6d5bd0"></i>训练损失</span><span><i style="background:#e0793c"></i>验证损失</span></div>' + svg;
+  }
+
+  function renderResultPanel(result) {
+    const box = trainEl("trainResult");
+    if (!box) return;
+    if (!result) {
+      box.innerHTML = '<p class="card-note">训练完成后展示验证集与测试集指标、主题准确率与模型大小。</p>';
+      return;
+    }
+    const rows = [
+      ["验证集 Top-1", fmtPctLocal(result.val_top1)],
+      ["验证集损失", Number(result.val_loss || 0).toFixed(4)],
+      ["主题准确率", fmtPctLocal(result.topic_acc)],
+      ["模型大小", (result.size_kb || 0) + " KB"],
+    ];
+    box.innerHTML = '<div class="result-grid">' + rows.map(([label, value]) => (
+      '<div class="result-item"><small>' + label + "</small><strong>" + value + "</strong></div>"
+    )).join("") + "</div>" + (result.kind ? '<p class="card-note">当前模型：' + escapeHtml(result.kind) + " · 参数 " + escapeHtml(String(result.param)) + "</p>" : "");
+  }
+
+  function fmtPctLocal(value) {
+    return (Number(value || 0) * 100).toFixed(1) + "%";
+  }
+
+  function startTrainPolling() {
+    stopTrainPolling();
+    trainPollTimer = window.setInterval(async () => {
+      if (currentView !== "train-train") { stopTrainPolling(); return; }
+      if (trainLoading) return;
+      trainLoading = true;
+      try {
+        await loadTrainState();
+        renderTrainPage();
+        if (!trainState.running) {
+          stopTrainPolling();
+          if (trainState.status === "done") showToast("训练完成");
+        }
+      } catch (error) {
+        stopTrainPolling();
+      } finally {
+        trainLoading = false;
+      }
+    }, 1300);
+  }
+
+  function stopTrainPolling() {
+    if (trainPollTimer) window.clearInterval(trainPollTimer);
+    trainPollTimer = null;
+  }
+
+  async function startTraining() {
+    try {
+      await postJson("/api/train/start", {});
+      await loadTrainState();
+      renderTrainPage();
+      startTrainPolling();
+    } catch (error) {
+      showToast("无法开始训练：" + error.message);
+    }
+  }
+
+  async function stopTraining() {
+    try {
+      await postJson("/api/train/stop", {});
+      await loadTrainState();
+      renderTrainPage();
+      showToast("已请求停止训练");
+    } catch (error) {
+      showToast("停止失败：" + error.message);
+    }
+  }
+
+  async function loadModelsPage() {
+    try {
+      const data = await trainApi("/api/train/models");
+      const box = trainEl("modelRows");
+      if (!box) return;
+      const models = data.models || [];
+      if (!models.length) {
+        box.innerHTML = '<p class="card-note">还没有保存的模型，先在训练管理里完成一次训练。</p>';
+        return;
+      }
+      box.innerHTML = models.map((model) => (
+        '<div class="model-row"><span class="m-name">' + escapeHtml(model.name) + "</span>" +
+        '<span class="m-meta">' + (model.size_kb || 0) + " KB · " + escapeHtml(model.created || "") + "</span>" +
+        (model.is_current ? '<span class="m-badge">当前使用</span>' : "") +
+        '<span class="m-actions">' +
+        '<button type="button" data-model-load="' + escapeHtml(model.file) + '">加载</button>' +
+        '<button type="button" data-model-download="' + escapeHtml(model.file) + '">下载</button>' +
+        '<button type="button" class="danger" data-model-delete="' + escapeHtml(model.file) + '">删除</button>' +
+        "</span></div>"
+      )).join("");
+    } catch (error) {
+      showToast("模型列表加载失败：" + error.message);
+    }
+  }
+
+  async function saveCurrentModel() {
+    const name = (trainEl("modelName") || {}).value || "";
+    try {
+      const data = await postJson("/api/train/models/save", { name: name });
+      if (trainEl("modelName")) trainEl("modelName").value = "";
+      showToast(data.message || "模型已保存");
+      loadModelsPage();
+    } catch (error) {
+      showToast("保存失败：" + error.message);
+    }
+  }
+
+  async function exportOnnxModel() {
+    const name = (trainEl("onnxName") || {}).value || "";
+    try {
+      const data = await postJson("/api/train/onnx", { file: name });
+      showToast(data.message || "ONNX 导出完成");
+    } catch (error) {
+      showToast("导出失败：" + error.message);
+    }
+  }
+
+  async function runPrediction() {
+    const question = ((trainEl("predictInput") || {}).value || "").trim();
+    if (!question) { showToast("先输入一个问题"); return; }
+    const box = trainEl("predictResult");
+    if (box) box.innerHTML = '<p class="card-note">预测中…</p>';
+    try {
+      const data = await postJson("/api/train/predict", { question: question });
+      if (!box) return;
+      const top = (data.top3 || [])[0] || {};
+      const bars = (data.top3 || []).map((row) => (
+        '<div class="bar-row"><div><span>FAQ ' + escapeHtml(row.faq) + " · " + escapeHtml(row.question) + "</span>" +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(2, Math.round((row.prob || 0) * 100)) + '%"></div></div></div>' +
+        "<em>" + (Number(row.prob || 0) * 100).toFixed(1) + "%</em></div>"
+      )).join("");
+      box.innerHTML =
+        '<div class="result-grid"><div class="result-item"><small>预测类别（主题）</small><strong>' + escapeHtml(data.topic || "-") + "</strong></div>" +
+        '<div class="result-item"><small>Top-1 置信度</small><strong>' + (Number(data.confidence || 0) * 100).toFixed(1) + "%</strong></div></div>" +
+        '<div class="bar-list">' + bars + "</div>";
+    } catch (error) {
+      if (box) box.innerHTML = '<p class="card-note">预测失败：' + escapeHtml(error.message) + "</p>";
+    }
+  }
+
+  if (trainEl("splitTrain")) {
+    ["splitTrain", "splitVal", "splitTest"].forEach((id) => {
+      const el = trainEl(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        const label = trainEl(id + "Value");
+        if (label) label.textContent = el.value + "%";
+      });
+      el.addEventListener("change", () => normaliseSplit(id.replace("split", "").toLowerCase()));
+    });
+  }
+  if (trainEl("runSplitBtn")) trainEl("runSplitBtn").addEventListener("click", runSplit);
+  if (trainEl("augmentToggle")) trainEl("augmentToggle").addEventListener("change", () => showToast("数据增强设置已" + (trainEl("augmentToggle").checked ? "开启" : "关闭")));
+  if (trainEl("trainKinds")) {
+    trainEl("trainKinds").addEventListener("click", (event) => {
+      const card = event.target.closest("[data-kind]");
+      if (!card) return;
+      trainKind = card.dataset.kind;
+      trainEl("trainKinds").querySelectorAll(".model-kind").forEach((item) => item.classList.toggle("is-active", item === card));
+      const kind = (trainOptions.kinds || []).find((item) => item.key === trainKind);
+      if (kind) {
+        trainParam = String(kind.candidates[Math.floor(kind.candidates.length / 2)]);
+        const select = trainEl("paramSelect");
+        if (select) {
+          select.innerHTML = kind.candidates.map((value) => '<option value="' + value + '">' + value + "</option>").join("");
+          select.value = trainParam;
+        }
+        renderSummary(kind);
+      }
+    });
+  }
+  if (trainEl("paramSelect")) trainEl("paramSelect").addEventListener("change", () => {
+    trainParam = trainEl("paramSelect").value;
+    const kind = ((trainOptions || {}).kinds || []).find((item) => item.key === trainKind);
+    if (kind) renderSummary(kind);
+  });
+  if (trainEl("applyConfigBtn")) trainEl("applyConfigBtn").addEventListener("click", applyConfig);
+  if (trainEl("startTrainBtn")) trainEl("startTrainBtn").addEventListener("click", startTraining);
+  if (trainEl("stopTrainBtn")) trainEl("stopTrainBtn").addEventListener("click", stopTraining);
+  if (trainEl("saveModelBtn")) trainEl("saveModelBtn").addEventListener("click", saveCurrentModel);
+  if (trainEl("exportOnnxBtn")) trainEl("exportOnnxBtn").addEventListener("click", exportOnnxModel);
+  if (trainEl("predictBtn")) trainEl("predictBtn").addEventListener("click", runPrediction);
+  if (trainEl("predictInput")) trainEl("predictInput").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) runPrediction();
+  });
+  if (trainEl("modelRows")) {
+    trainEl("modelRows").addEventListener("click", async (event) => {
+      const loadBtn = event.target.closest("[data-model-load]");
+      const downloadBtn = event.target.closest("[data-model-download]");
+      const deleteBtn = event.target.closest("[data-model-delete]");
+      try {
+        if (loadBtn) {
+          const data = await postJson("/api/train/models/load", { file: loadBtn.dataset.modelLoad });
+          showToast(data.message || "模型已加载");
+          loadModelsPage();
+        } else if (downloadBtn) {
+          window.open("/api/train/models/download?file=" + encodeURIComponent(downloadBtn.dataset.modelDownload), "_blank");
+        } else if (deleteBtn) {
+          if (!window.confirm("确定删除该模型文件？")) return;
+          const data = await postJson("/api/train/models/delete", { file: deleteBtn.dataset.modelDelete });
+          showToast(data.message || "模型已删除");
+          loadModelsPage();
+        }
+      } catch (error) {
+        showToast("操作失败：" + error.message);
+      }
     });
   }
 
