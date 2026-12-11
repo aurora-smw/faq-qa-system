@@ -1138,7 +1138,10 @@
         ? "本地模型就绪：FAQ 意图分类 Top-3 " + Math.round(((data.metrics || {}).faq_top3 || 0) * 100) + "%，点击启用重排"
         : "尚未训练模型，先在项目目录运行 py -3 train.py";
       if (!mlAvailable) return;
-      const saved = window.localStorage.getItem("faq_ml_rerank") === "1";
+      const saved =
+        window.localStorage.getItem("faq_ml_rerank") === "1" ||
+        new URLSearchParams(window.location.search).get("rerank") === "1";
+      if (saved) window.localStorage.setItem("faq_ml_rerank", "1");
       mlEnabled = saved;
       mlBtn.classList.toggle("is-on", mlEnabled);
       mlBtn.setAttribute("aria-pressed", String(mlEnabled));
