@@ -14,7 +14,8 @@ cd C:\Users\SMW\faq-qa-system-fixed
 py -3 web_demo.py
 ```
 
-- 页面：<http://127.0.0.1:7860/>
+- 页面（五个视图，顶部导航切换）：<http://127.0.0.1:7860/>
+  - 智能问答 `#/ask`、知识库 `#/kb`、效果评估 `#/eval`、反馈统计 `#/fb`、关于 `#/about`
 - 数据管理页：<http://127.0.0.1:7860/admin>
 - 改端口：`$env:FAQ_PORT=7861` 后再启动
 - 依赖：`py -3 -m pip install -r requirements.txt`（本机已装：pandas / fastapi / uvicorn）
@@ -31,7 +32,7 @@ py -3 evaluate.py
 
 | 文件 | 作用 |
 |---|---|
-| `web_demo.py` | App 式 FastAPI Web Demo：问答、多轮、SSE 流式、反馈、后台、PWA 路由 |
+| `web_demo.py` | 多视图 FastAPI Web Demo：问答/知识库/效果评估/反馈统计/关于，多轮、SSE 流式、反馈、后台、PWA 路由 |
 | `app.py` | 命令行版问答入口 |
 | `evaluate.py` | 留一法评估，输出 Top-1/Top-3/MRR 与标准/别名对比 |
 | `src/data_utils.py` | 读取 FAQ CSV 并展开别名问法 |
@@ -51,6 +52,7 @@ py -3 evaluate.py
 | `data/faq_knowledge_base.csv` | 95 条标准 FAQ，展开后 377 条检索样本（含 282 条别名问法） |
 | `data/query_aliases.json` | 查询归一化规则表 |
 | `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
+| `data/faq_topics.json` | 知识库页的主题分组与统计（由 FAQ CSV 生成） |
 
 运行期数据（**被 gitignore，不进包**）：`data/feedback.jsonl`、`data/pending_faqs.json`、`data/admin_audit.jsonl`。
 
@@ -90,6 +92,7 @@ py -3 evaluate.py
 | `tests/test_guardrails.py` | 5 | 隐私、注入、超范围、空输入、正常校园问题放行 |
 | `tests/test_llm.py` | 2 | 无 Key 不联网、提示词保留检索上下文 |
 | `tests/test_admin.py` | 2 | 导入去重与待审核、审计倒序 |
+| `tests/test_web_pages.py` | 4 | 首页多视图标记、知识库数据、反馈统计接口、旧路由跳转 |
 
 ```powershell
 py -3 -m unittest discover -s tests -v
