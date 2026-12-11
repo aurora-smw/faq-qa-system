@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**35 项单元测试全过（含本地模型 5 项），检索指标与文档一致，本地训练模型与数据划分已落地，Web Demo 15 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**36 项单元测试全过（含本地模型 5 项），检索指标与文档一致，本地训练模型与数据划分已落地，Web Demo 15 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -43,7 +43,7 @@ py -3 evaluate.py
 | `src/llm.py` | 可选 OpenAI 兼容模型适配、提示词构造、无 Key 失败回退 |
 | `train.py` | 本地训练：按 FAQ 分层划分数据、训练 FAQ/主题分类模型、评估重排 |
 | `src/ml.py` | 加载本地模型，对检索 Top-5 候选做概率重排（可选） |
-| `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（效果评估页数据） |
+| `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（效果评估页数据，含模型曲线） |
 
 前端：`web_static/app.css`、`web_static/app.js`、`web_static/manifest.webmanifest`、`web_static/sw.js`、`web_static/icons/`（192/512/180）。
 
@@ -53,7 +53,7 @@ py -3 evaluate.py
 |---|---|
 | `data/faq_knowledge_base.csv` | 95 条标准 FAQ，展开后 377 条检索样本（含 282 条别名问法） |
 | `data/query_aliases.json` | 查询归一化规则表 |
-| `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
+| `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案 / 本地模型曲线） |
 | `data/faq_topics.json` | 知识库页的主题分组与统计（由 FAQ CSV 生成） |
 | `data/splits/` | 训练/验证/测试划分（187/95/95），由 `train.py` 生成，固定种子可复现 |
 | `data/models/` | `faq_clf.joblib`（约 712 KB）与 `metrics.json`（划分、精度、重排实验） |
@@ -87,7 +87,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，35 项，unittest）
+### 2.5 测试（`tests/`，36 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -110,7 +110,7 @@ py -3 -m unittest discover -s tests -v
 
 | 项目 | 结果 |
 |---|---|
-| 单元测试 | `Ran 35 tests ... OK` |
+| 单元测试 | `Ran 36 tests ... OK` |
 | 数据统计 | `faq_count: 95`、`expanded_question_count: 377`、`alias_count: 282` |
 | 留一法 | Top-1 **0.8117**、Top-3 **0.9469**、MRR **0.8714** |
 | 细分 | 标准问法 Top-1 **0.9368**；别名问法 Top-1 **0.7695** |

@@ -180,6 +180,94 @@
     </svg>`;
   }
 
+  function curveChart({ aria, series, xTicks, yMin = 0, yMax = 1 }) {
+    const width = 640;
+    const height = 240;
+    const pad = { left: 44, right: 16, top: 18, bottom: 32 };
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    const xs = series.flatMap((item) => item.points.map((point) => point.x));
+    const xMin = Math.min.apply(null, xs);
+    const xMax = Math.max.apply(null, xs);
+    const y = (value) => pad.top + (1 - (value - yMin) / (yMax - yMin)) * innerH;
+    const x = (value) => pad.left + (xMax === xMin ? innerW / 2 : ((value - xMin) / (xMax - xMin)) * innerW);
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+      const value = yMin + ratio * (yMax - yMin);
+      return `
+      <line class="chart-grid-line" x1="${pad.left}" y1="${y(value)}" x2="${width - pad.right}" y2="${y(value)}"></line>
+      <text class="chart-tick" x="${pad.left - 8}" y="${y(value) + 3}" text-anchor="end">${pct(value)}%</text>`;
+    }).join("");
+    const ticks = (xTicks || []).map((item) => `
+      <text class="chart-method" x="${x(item.value)}" y="${height - 10}" text-anchor="middle">${escapeHtml(item.label)}</text>`).join("");
+    const lines = series.map((item) => {
+      const points = item.points.map((point) => `${x(point.x)},${y(point.y)}`).join(" ");
+      return `<polyline points="${points}" fill="none" stroke="${item.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${item.dashed ? "5 4" : "0"}"></polyline>` +
+        item.points.map((point) => `<circle cx="${x(point.x)}" cy="${y(point.y)}" r="3.2" fill="${item.color}" stroke="#fff" stroke-width="1.6"></circle>`).join("");
+    }).join("");
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${aria}">
+      ${grid}
+      <line class="chart-axis-line" x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}"></line>
+      ${lines}
+      ${ticks}
+    </svg>`;
+  }
+
+  function mlCurvesCard(curves) {
+    if (!curves) return "";
+    const cRows = Array.isArray(curves.faq_c) ? curves.faq_c : [];
+    const learningRows = Array.isArray(curves.learning) ? curves.learning : [];
+    const alphaRows = Array.isArray(curves.alpha) ? curves.alpha : [];
+    if (!cRows.length && !learningRows.length && !alphaRows.length) return "";
+    const cLabels = cRows.map((row, index) => ({ value: index, label: index % 2 === 0 || index === cRows.length - 1 ? String(row.C) : "" })).filter((item) => item.label);
+    const cSeries = [
+      { name: "Top-1", color: "#6d5bd0", points: cRows.map((row, index) => ({ x: index, y: row.val_top1 })) },
+      { name: "Top-3", color: "#18a77a", points: cRows.map((row, index) => ({ x: index, y: row.val_top3 })) }
+    ];
+    const lLabels = learningRows.map((row) => ({ value: row.size, label: String(row.size) }));
+    const lSeries = [
+      { name: "训练集 Top-1", color: "#b8aef0", points: learningRows.map((row) => ({ x: row.size, y: row.train_top1 })) },
+      { name: "验证集 Top-1", color: "#6d5bd0", points: learningRows.map((row) => ({ x: row.size, y: row.val_top1 })) },
+      { name: "验证集 Top-3", color: "#18a77a", points: learningRows.map((row) => ({ x: row.size, y: row.val_top3 })) }
+    ];
+    const aLabels = alphaRows.filter((row) => Math.abs(row.alpha * 10 - Math.round(row.alpha * 10)) < 1e-6).map((row) => ({ value: row.alpha, label: row.alpha.toFixed(1) }));
+    const aSeries = [
+      { name: "未重排基线", color: "#9aa1b5", dashed: true, points: alphaRows.map((row) => ({ x: row.alpha, y: row.base_top1 })) },
+      { name: "重排后 Top-1", color: "#6d5bd0", points: alphaRows.map((row) => ({ x: row.alpha, y: row.new_top1 })) }
+    ];
+    const legend = (items) => `<div class="metrics-legend">${items.map((item) => `<span><i style="background:${item.color}"></i>${item.name}</span>`).join("")}</div>`;
+    return `
+      <div class="metrics-card metrics-curves">
+        <div class="metrics-card-head">
+          <div><h3>本地模型曲线</h3><p class="metrics-card-sub">验证集留出；测试集不参与调参。数据由 train.py 生成。</p></div>
+        </div>
+        <div class="curve-grid">
+          <div class="curve-cell">
+            <strong>正则强度 C 扫描（FAQ Top-1 / Top-3）</strong>
+            ${legend(cSeries)}
+            ${curveChart({ aria: "正则强度 C 与验证集准确率曲线", series: cSeries, xTicks: cLabels })}
+            <small>横轴 C，纵轴验证集准确率</small>
+          </div>
+          <div class="curve-cell">
+            <strong>学习曲线（训练样本数 → 准确率）</strong>
+            ${legend(lSeries)}
+            ${curveChart({ aria: "训练样本数与准确率学习曲线", series: lSeries, xTicks: lLabels })}
+            <small>横轴训练样本数，纵轴准确率；训练集曲线用于观察过拟合</small>
+          </div>
+          <div class="curve-cell">
+            <strong>重排融合系数 α 扫描</strong>
+            ${legend(aSeries)}
+            ${curveChart({ aria: "重排融合系数 alpha 与 Top-1 曲线", series: aSeries, xTicks: aLabels, yMin: 0.6, yMax: 0.8 })}
+            <small>α=0 只用检索分数，α=1 只用模型概率；当前取验证集最优 α</small>
+          </div>
+          <div class="curve-cell curve-note">
+            <strong>怎么看这三张图</strong>
+            <small>C 扫描看正则强弱：C 太小欠拟合、太大过拟合；学习曲线看样本是否够用，训练集与验证集差距越大越容易过拟合；α 扫描看检索分数与模型概率如何融合，当前 α=0.6 是验证集最优。</small>
+          </div>
+        </div>
+        <p class="curve-summary">测试集：FAQ Top-1 ${pct(curves.faq_top1)}% · Top-3 ${pct(curves.faq_top3)}% · 主题准确率 ${pct(curves.topic_acc)}% · 划分 ${escapeHtml(JSON.stringify(curves.splits || {}))}</p>
+      </div>`;
+  }
+
   function renderMetrics(data) {
     const overall = data.overall || {};
     const standard = data.standard || {};
@@ -254,6 +342,7 @@
           <div class="metrics-method-list">${methodRows}</div>
         </div>
       </div>
+      ${mlCurvesCard(data.ml_curves)}
       <div class="metrics-card metrics-feedback">
         <div class="metrics-card-head">
           <div><h3>用户反馈</h3><p class="metrics-card-sub">来自回答下方“有帮助 / 没帮助”</p></div>
@@ -267,7 +356,7 @@
       </div>
       <div class="metrics-note">
         <strong>口径：</strong>${escapeHtml(data.method_note || "留一法评估，排除当前查询本身。")}<br>
-        生成时间 ${escapeHtml(data.generated_at || "-")} · 本系统是轻量检索，不是训练式模型，因此这里展示检索指标曲线而非 loss/epoch 训练曲线。
+        生成时间 ${escapeHtml(data.generated_at || "-")} · 主流程是轻量检索，本地逻辑回归只做可选重排；下方面板展示正则强度 C 扫描、学习曲线与融合系数 α 扫描，而不是 loss/epoch 训练曲线。
       </div>
     `;
   }

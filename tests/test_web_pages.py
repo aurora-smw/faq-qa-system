@@ -36,6 +36,20 @@ class KnowledgeBasePayloadTest(unittest.TestCase):
             self.assertTrue(topic["title"])
 
 
+class DashboardCurvesTest(unittest.TestCase):
+    def test_dashboard_includes_model_curves(self):
+        dashboard = web_demo._load_dashboard()
+        if not dashboard:
+            self.skipTest("先运行 tools/build_eval_dashboard.py 生成评估数据")
+        curves = dashboard.get("ml_curves")
+        self.assertIsInstance(curves, dict)
+        self.assertEqual(len(curves.get("faq_c") or []), 7)
+        self.assertGreaterEqual(len(curves.get("learning") or []), 5)
+        self.assertEqual(len(curves.get("alpha") or []), 11)
+        self.assertIn("splits", curves)
+        self.assertGreater(curves["faq_top1"], 0)
+
+
 class FeedbackStatsTest(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()

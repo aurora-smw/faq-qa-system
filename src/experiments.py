@@ -4,10 +4,12 @@ The production retriever is intentionally simple: character IDF + cosine.
 This module rebuilds a few comparable variants so the dashboard can show
 why that choice was made instead of hard-coding numbers in the UI.
 """
+import json
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from math import log, sqrt
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
@@ -196,6 +198,28 @@ def _evaluate_production(df: pd.DataFrame) -> Tuple[Dict, Dict, Dict]:
     return overall, metrics_from_ranks(standard_ranks), metrics_from_ranks(alias_ranks), list(buckets.values())
 
 
+def _load_model_curves() -> Optional[Dict]:
+    """读取 train.py 生成的模型曲线（未训练时返回 None）。"""
+    path = Path(__file__).resolve().parents[1] / "data" / "models" / "metrics.json"
+    if not path.exists():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    curves = raw.get("curves") or {}
+    return {
+        "splits": raw.get("splits"),
+        "faq_c": curves.get("faq_c") or [],
+        "learning": curves.get("learning") or [],
+        "alpha": curves.get("alpha") or [],
+        "faq_top1": ((raw.get("faq_classifier") or {}).get("test") or {}).get("top1"),
+        "faq_top3": ((raw.get("faq_classifier") or {}).get("test") or {}).get("top3"),
+        "topic_acc": ((raw.get("topic_classifier") or {}).get("test") or {}).get("accuracy"),
+        "alpha_best": (raw.get("rerank") or {}).get("alpha"),
+    }
+
+
 def build_dashboard_payload(df: pd.DataFrame) -> Dict:
     items = expand_questions(df)
     samples = build_eval_samples(df)
@@ -233,4 +257,5 @@ def build_dashboard_payload(df: pd.DataFrame) -> Dict:
         "confidence_buckets": buckets,
         "methods": methods,
         "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。",
+        "ml_curves": _load_model_curves(),
     }

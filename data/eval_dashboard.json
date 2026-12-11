@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11 01:30",
+  "generated_at": "2026-12-11 22:22",
   "dataset": {
     "faq_count": 95,
     "sample_count": 377,
@@ -74,5 +74,178 @@
       "mrr": 0.8736
     }
   ],
-  "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。"
+  "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。",
+  "ml_curves": {
+    "splits": {
+      "train": 187,
+      "val": 95,
+      "test": 95,
+      "faq_total": 95,
+      "test_faq_coverage": 95
+    },
+    "faq_c": [
+      {
+        "C": 0.25,
+        "val_top1": 0.0105,
+        "val_top3": 0.6947
+      },
+      {
+        "C": 0.5,
+        "val_top1": 0.2737,
+        "val_top3": 0.6842
+      },
+      {
+        "C": 1.0,
+        "val_top1": 0.5579,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 2.0,
+        "val_top1": 0.5895,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 4.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7789
+      },
+      {
+        "C": 8.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 16.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7684
+      }
+    ],
+    "learning": [
+      {
+        "size": 20,
+        "train_top1": 1.0,
+        "val_top1": 0.1158,
+        "val_top3": 0.1474
+      },
+      {
+        "size": 40,
+        "train_top1": 1.0,
+        "val_top1": 0.1579,
+        "val_top3": 0.2421
+      },
+      {
+        "size": 60,
+        "train_top1": 1.0,
+        "val_top1": 0.1579,
+        "val_top3": 0.3158
+      },
+      {
+        "size": 90,
+        "train_top1": 1.0,
+        "val_top1": 0.2737,
+        "val_top3": 0.3789
+      },
+      {
+        "size": 120,
+        "train_top1": 1.0,
+        "val_top1": 0.3684,
+        "val_top3": 0.4632
+      },
+      {
+        "size": 150,
+        "train_top1": 0.9867,
+        "val_top1": 0.4211,
+        "val_top3": 0.5895
+      },
+      {
+        "size": 187,
+        "train_top1": 0.9947,
+        "val_top1": 0.5895,
+        "val_top3": 0.7684
+      }
+    ],
+    "alpha": [
+      {
+        "alpha": 0.0,
+        "base_top1": 0.7474,
+        "new_top1": 0.6316,
+        "base_top3": 0.9368,
+        "new_top3": 0.9053
+      },
+      {
+        "alpha": 0.1,
+        "base_top1": 0.7474,
+        "new_top1": 0.6526,
+        "base_top3": 0.9368,
+        "new_top3": 0.9474
+      },
+      {
+        "alpha": 0.2,
+        "base_top1": 0.7474,
+        "new_top1": 0.7053,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.3,
+        "base_top1": 0.7474,
+        "new_top1": 0.6947,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.4,
+        "base_top1": 0.7474,
+        "new_top1": 0.7263,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.5,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.6,
+        "base_top1": 0.7474,
+        "new_top1": 0.7579,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.7,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.8,
+        "base_top1": 0.7474,
+        "new_top1": 0.7368,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.9,
+        "base_top1": 0.7474,
+        "new_top1": 0.7368,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 1.0,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      }
+    ],
+    "faq_top1": 0.6105,
+    "faq_top3": 0.7474,
+    "topic_acc": 0.8211,
+    "alpha_best": 0.6
+  }
 }
