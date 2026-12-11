@@ -12,7 +12,7 @@ from typing import List
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from src.data_utils import expand_questions, load_faq
@@ -53,6 +53,7 @@ SAMPLE_COUNT = len(_items)
 ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
 
 DASHBOARD_PATH = BASE_DIR / "data" / "eval_dashboard.json"
+TOPIC_PATH = BASE_DIR / "data" / "faq_topics.json"
 FEEDBACK_PATH = Path(os.environ.get("FAQ_FEEDBACK_PATH") or (BASE_DIR / "data" / "feedback.jsonl"))
 FEEDBACK_LOCK = threading.Lock()
 PENDING_PATH = Path(os.environ.get("FAQ_PENDING_PATH") or (BASE_DIR / "data" / "pending_faqs.json"))
@@ -93,6 +94,93 @@ def feedback_summary() -> dict:
         "helpful": helpful,
         "not_helpful": total - helpful,
         "satisfaction_rate": round(helpful / total, 4) if total else 0.0,
+    }
+
+
+def _load_topic_map() -> dict:
+    if not TOPIC_PATH.exists():
+        return {}
+    try:
+        raw = json.loads(TOPIC_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    mapping = {}
+    for key, value in raw.items():
+        try:
+            mapping[int(key)] = str(value)
+        except (TypeError, ValueError):
+            continue
+    return mapping
+
+
+def kb_payload() -> dict:
+    topic_map = _load_topic_map()
+    items: List[dict] = []
+    for row in _df.to_dict("records"):
+        try:
+            faq_id = int(str(row.get("faq", "")).strip())
+        except (TypeError, ValueError):
+            continue
+        aliases = [part.strip() for part in str(row.get("aliases") or "").split("|") if part.strip()]
+        items.append({
+            "id": faq_id,
+            "question": str(row.get("question") or "").strip(),
+            "answer": str(row.get("answer") or "").strip(),
+            "aliases": aliases,
+            "topic": topic_map.get(faq_id, "other"),
+        })
+    counts: dict = {}
+    for item in items:
+        counts[item["topic"]] = counts.get(item["topic"], 0) + 1
+    topics = []
+    for group in TOPIC_GROUPS:
+        key = group["key"]
+        topics.append({
+            "key": key,
+            "title": group["title"],
+            "desc": group["desc"],
+            "icon": group["icon"],
+            "count": counts.get(key, 0),
+        })
+    if counts.get("other"):
+        topics.append({"key": "other", "title": "其他", "desc": "未分类的常见问题", "icon": "📌", "count": counts["other"]})
+    return {
+        "ok": True,
+        "topics": topics,
+        "items": items,
+        "counts": {"faq": FAQ_COUNT, "samples": SAMPLE_COUNT, "aliases": ALIAS_COUNT},
+    }
+
+
+def feedback_stats(limit: int = 20) -> dict:
+    records: List[dict] = []
+    if FEEDBACK_PATH.exists():
+        try:
+            lines = FEEDBACK_PATH.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            try:
+                item = json.loads(line)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(item, dict) or "helpful" not in item:
+                continue
+            records.append({
+                "timestamp": str(item.get("timestamp") or ""),
+                "question": str(item.get("question") or "")[:120],
+                "matched_question": str(item.get("matched_question") or "")[:120],
+                "helpful": bool(item.get("helpful")),
+                "answer_origin": str(item.get("answer_origin") or ""),
+            })
+    recent = list(reversed(records))[:limit]
+    return {
+        "ok": True,
+        "summary": feedback_summary(),
+        "recent": recent,
+        "available": FEEDBACK_PATH.exists(),
     }
 
 
@@ -540,16 +628,30 @@ def render_page() -> str:
         <style>{page_css}</style>
       </head>
       <body>
-        <div class="app-shell">
-          <aside class="sidebar glass" aria-label="知识主题">
-            <div class="brand">
-              <div class="brand-logo">✦</div>
-              <div class="brand-copy">
+        <header class="topnav" id="topNav">
+          <div class="topnav-inner">
+            <a class="nav-brand" href="#/ask" aria-label="FAQ 智答首页">
+              <span class="nav-brand-logo">✦</span>
+              <span class="nav-brand-copy">
                 <strong>FAQ 智答</strong>
                 <small>Campus Knowledge Assistant</small>
-              </div>
-            </div>
+              </span>
+            </a>
+            <nav class="nav-tabs" aria-label="功能导航">
+              <a class="nav-tab is-active" href="#/ask" data-view="ask" aria-current="page">智能问答</a>
+              <a class="nav-tab" href="#/kb" data-view="kb">知识库</a>
+              <a class="nav-tab" href="#/eval" data-view="eval">效果评估</a>
+              <a class="nav-tab" href="#/fb" data-view="fb">反馈统计</a>
+              <a class="nav-tab" href="#/about" data-view="about">关于</a>
+            </nav>
+            <a class="nav-admin" href="/admin" target="_blank" rel="noopener">管理后台 ↗</a>
+          </div>
+        </header>
 
+        <main id="views" class="views">
+          <section id="view-ask" class="view is-active" data-view="ask">
+            <div class="app-shell">
+          <aside class="sidebar glass" aria-label="知识主题">
             <button id="newChatBtn" class="new-chat-btn" type="button">
               <span class="new-chat-plus">＋</span>新建对话
             </button>
@@ -585,9 +687,6 @@ def render_page() -> str:
                 <span class="online-pill"><span class="dot"></span>知识库在线</span>
                 <button id="aiBtn" class="ai-btn" type="button" aria-pressed="false" title="可选：调用大模型润色答案">
                   <span class="ai-btn-icon">✦</span><span class="ai-btn-label">AI 增强</span>
-                </button>
-                <button id="metricsBtn" class="metrics-btn" type="button" aria-haspopup="dialog">
-                  <span class="metrics-btn-icon">▥</span><span class="metrics-btn-label">效果评估</span>
                 </button>
                 <button id="clearChatBtn" class="clear-chat-btn" type="button">清除对话</button>
               </div>
@@ -636,24 +735,80 @@ def render_page() -> str:
               Top-3 候选与回答分开呈现，方便解释系统为什么返回当前答案；点击候选问题可填入提问框继续追问。
             </div>
           </aside>
-        </div>
+            </div>
+          </section>
 
-        <div id="metricsModal" class="metrics-modal" aria-hidden="true">
-          <div class="metrics-backdrop" data-close-metrics></div>
-          <section class="metrics-dialog glass" role="dialog" aria-modal="true" aria-labelledby="metricsTitle">
-            <header class="metrics-head">
+          <section id="view-kb" class="view page" data-view="kb">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Knowledge Base</span>
+                <h1>知识库浏览</h1>
+                <p>共 {FAQ_COUNT} 条标准 FAQ、{SAMPLE_COUNT} 条问法样本、{ALIAS_COUNT} 个别名问法。按主题筛选或搜索关键词，点「去提问」直接回到问答页。</p>
+              </div>
+              <div class="page-stats">
+                <span><strong>{FAQ_COUNT}</strong><small>标准 FAQ</small></span>
+                <span><strong>6</strong><small>知识主题</small></span>
+                <span><strong>{SAMPLE_COUNT}</strong><small>检索样本</small></span>
+              </div>
+            </header>
+            <div class="kb-toolbar">
+              <input id="kbSearch" class="kb-search" type="search" placeholder="搜索问题、答案或同义问法…" autocomplete="off" />
+              <div id="kbChips" class="kb-chips" aria-label="按主题筛选"></div>
+            </div>
+            <p id="kbCount" class="kb-count">正在加载知识库…</p>
+            <div id="kbList" class="kb-list"></div>
+          </section>
+
+          <section id="view-eval" class="view page" data-view="eval">
+            <header class="page-head">
               <div>
                 <span class="eyebrow">Offline Evaluation</span>
-                <h2 id="metricsTitle">检索效果评估</h2>
-                <p>留一法评估 · 同一份数据比较不同检索方案</p>
+                <h1>检索效果评估</h1>
+                <p>留一法评估 · 同一份数据比较不同检索方案，数据由 tools/build_eval_dashboard.py 生成。</p>
               </div>
-              <button id="metricsClose" class="metrics-close" type="button" aria-label="关闭评估面板">×</button>
             </header>
-            <div id="metricsBody" class="metrics-body">
+            <div id="evalBody" class="metrics-body page-metrics">
               <div class="metrics-loading">正在加载评估结果…</div>
             </div>
           </section>
-        </div>
+
+          <section id="view-fb" class="view page" data-view="fb">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">Feedback Loop</span>
+                <h1>反馈统计</h1>
+                <p>来自回答下方「有帮助 / 没帮助」按钮，写入本地 data/feedback.jsonl，仅展示最近 20 条。</p>
+              </div>
+              <button id="fbRefresh" class="page-action" type="button">刷新</button>
+            </header>
+            <div id="fbSummary" class="fb-summary">
+              <div class="page-loading">正在读取反馈…</div>
+            </div>
+            <div id="fbRecent" class="fb-recent"></div>
+          </section>
+
+          <section id="view-about" class="view page" data-view="about">
+            <header class="page-head">
+              <div>
+                <span class="eyebrow">About</span>
+                <h1>校园 FAQ 智能问答系统</h1>
+                <p>自然语言处理课程大作业 · 轻量检索式问答，本地运行、可解释、可部署。</p>
+              </div>
+            </header>
+            <div class="about-grid">
+              <article class="about-card"><h3>知识库</h3><p>{FAQ_COUNT} 条标准 FAQ、{SAMPLE_COUNT} 条问法样本、{ALIAS_COUNT} 个别名问法，覆盖教务、生活、资助、图书、就业、心理六类。</p></article>
+              <article class="about-card"><h3>检索</h3><p>字符 + IDF 加权向量与余弦相似度排序，Top-3 候选与 0.45 置信度阈值；留一法 Top-1 81.17%、Top-3 94.69%。</p></article>
+              <article class="about-card"><h3>交互</h3><p>多视图界面、SSE 流式生成与停止、多轮记忆、AI 增强可选开关、效果评估与反馈统计。</p></article>
+              <article class="about-card"><h3>工程</h3><p>FastAPI + 原生 HTML/CSS/JS、PWA 可安装、Docker 配置、管理后台导入审核与审计、MIT License。</p></article>
+            </div>
+            <div class="about-links">
+              <a href="https://github.com/aurora-smw/faq-qa-system" target="_blank" rel="noopener">GitHub 仓库</a>
+              <a href="/admin" target="_blank" rel="noopener">管理后台</a>
+              <a href="#/kb">浏览知识库</a>
+            </div>
+            <p class="about-note">本地运行 · 无需上传数据 · 可用手机浏览器「添加到主屏幕」。</p>
+          </section>
+        </main>
 
         <div id="toast" class="toast" role="status"></div>
         <script>window.FAQ_TOPICS = {topic_json};</script>
@@ -697,9 +852,9 @@ def home() -> str:
     return render_page()
 
 
-@app.get("/topics", response_class=HTMLResponse)
-def topics() -> str:
-    return render_page()
+@app.get("/topics")
+def topics() -> RedirectResponse:
+    return RedirectResponse("/#/kb", status_code=307)
 
 
 @app.get("/ask", response_class=HTMLResponse)
@@ -790,6 +945,17 @@ def api_metrics() -> JSONResponse:
     payload.update(dashboard)
     payload["feedback"] = feedback_summary()
     return JSONResponse(payload)
+
+
+@app.get("/api/kb")
+def api_kb() -> JSONResponse:
+    return JSONResponse(kb_payload())
+
+
+@app.get("/api/feedback/stats")
+def api_feedback_stats(limit: int = 20) -> JSONResponse:
+    safe_limit = max(1, min(int(limit), 100))
+    return JSONResponse(feedback_stats(safe_limit))
 
 
 @app.post("/api/admin/import")

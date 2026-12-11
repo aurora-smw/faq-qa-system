@@ -21,7 +21,7 @@ C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
 已使用 `office_render` 对第1、3、4、8、9、10页完成渲染检查：
 
 - 技术路线页：IDF 加权与 FAQ 去重文案正常，无溢出
-- 验证结果页：四项指标与效果评估面板截图显示完整，无重叠
+- 验证结果页：四项指标与效果评估页截图显示完整，无重叠
 - 创新点页：已补充“App 式交互 + 内置效果评估”
 - 总结页：仓库、PPT、本地 Demo 链接显示正常
 

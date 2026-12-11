@@ -18,11 +18,16 @@
   const newChatBtn = document.getElementById("newChatBtn");
   const toastEl = document.getElementById("toast");
   const aiBtn = document.getElementById("aiBtn");
-  const metricsBtn = document.getElementById("metricsBtn");
-  const metricsModal = document.getElementById("metricsModal");
-  const metricsClose = document.getElementById("metricsClose");
-  const metricsBody = document.getElementById("metricsBody");
+  const metricsBody = document.getElementById("evalBody");
+  const kbSearch = document.getElementById("kbSearch");
+  const kbChips = document.getElementById("kbChips");
+  const kbCount = document.getElementById("kbCount");
+  const kbList = document.getElementById("kbList");
+  const fbSummary = document.getElementById("fbSummary");
+  const fbRecent = document.getElementById("fbRecent");
+  const fbRefresh = document.getElementById("fbRefresh");
   const MIN_THINKING_MS = 620;
+  const VIEW_NAMES = ["ask", "kb", "eval", "fb", "about"];
 
   let activeTopic = TOPICS.length ? TOPICS[0].key : "";
   let isAsking = false;
@@ -32,6 +37,12 @@
   let aiAvailable = false;
   let aiEnabled = false;
   let metricsRequest = null;
+  let kbLoaded = false;
+  let kbRequest = null;
+  let kbData = null;
+  let kbTopic = "all";
+  let kbQuery = "";
+  let currentView = "ask";
   let conversationHistory = [];
   let currentController = null;
   let currentStreamTarget = null;
@@ -280,19 +291,150 @@
     return metricsRequest;
   }
 
-  function openMetrics() {
-    if (!metricsModal) return;
-    metricsModal.classList.add("is-open");
-    metricsModal.setAttribute("aria-hidden", "false");
-    document.body.classList.add("metrics-open");
-    loadMetrics();
+  function viewFromHash() {
+    const raw = String(window.location.hash || "").replace(/^#\/?/, "");
+    const name = raw.split("?")[0];
+    return VIEW_NAMES.includes(name) ? name : "ask";
   }
 
-  function closeMetrics() {
-    if (!metricsModal) return;
-    metricsModal.classList.remove("is-open");
-    metricsModal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("metrics-open");
+  function setView(name, options) {
+    const opts = options || {};
+    const next = VIEW_NAMES.includes(name) ? name : "ask";
+    currentView = next;
+    document.querySelectorAll(".view").forEach((section) => {
+      section.classList.toggle("is-active", section.dataset.view === next);
+    });
+    document.querySelectorAll(".nav-tab").forEach((tab) => {
+      const isCurrent = tab.dataset.view === next;
+      tab.classList.toggle("is-active", isCurrent);
+      if (isCurrent) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    });
+    const titles = { ask: "智能问答", kb: "知识库浏览", eval: "效果评估", fb: "反馈统计", about: "关于本项目" };
+    document.title = (titles[next] || "智能问答") + " · 校园 FAQ 智能助理";
+    if (opts.hash !== false) {
+      const hash = "#/" + next;
+      if (window.location.hash !== hash) history.pushState(null, "", hash);
+    }
+    if (next === "kb") loadKnowledgeBase();
+    if (next === "eval") loadMetrics();
+    if (next === "fb") loadFeedbackPage();
+    if (opts.scroll !== false) window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  async function loadKnowledgeBase() {
+    if (kbLoaded) return;
+    if (kbRequest) return kbRequest;
+    if (kbList) kbList.innerHTML = '<div class="page-loading">正在加载知识库…</div>';
+    if (kbCount) kbCount.textContent = "正在加载知识库…";
+    kbRequest = fetch("/api/kb")
+      .then((response) => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then((data) => {
+        if (!data.ok) throw new Error(data.message || "知识库不可用");
+        kbData = data;
+        kbLoaded = true;
+        renderKbChips();
+        renderKbList();
+      })
+      .catch((error) => {
+        if (kbList) {
+          kbList.innerHTML = `<div class="page-loading">知识库加载失败：${escapeHtml(error.message)}<button class="page-retry" type="button" data-retry-kb>重试</button></div>`;
+        }
+        if (kbCount) kbCount.textContent = "知识库暂不可用";
+      })
+      .finally(() => {
+        kbRequest = null;
+      });
+    return kbRequest;
+  }
+
+  function renderKbChips() {
+    if (!kbChips || !kbData) return;
+    const chips = [{ key: "all", title: "全部", count: kbData.items.length }].concat(kbData.topics || []);
+    kbChips.innerHTML = chips.map((topic) => `
+      <button class="kb-chip${topic.key === kbTopic ? " is-active" : ""}" type="button" data-kb-topic="${escapeHtml(topic.key)}">
+        ${topic.icon ? `<span>${escapeHtml(topic.icon)}</span>` : ""}${escapeHtml(topic.title)}<em>${Number(topic.count) || 0}</em>
+      </button>`).join("");
+  }
+
+  function kbMatches(item) {
+    if (kbTopic !== "all" && item.topic !== kbTopic) return false;
+    if (!kbQuery) return true;
+    const needle = kbQuery.toLowerCase();
+    return [item.question, item.answer, (item.aliases || []).join(" ")]
+      .join(" ")
+      .toLowerCase()
+      .includes(needle);
+  }
+
+  function renderKbList() {
+    if (!kbList || !kbData) return;
+    const items = kbData.items.filter(kbMatches);
+    if (kbCount) {
+      kbCount.textContent = items.length === kbData.items.length
+        ? `共 ${items.length} 条标准 FAQ`
+        : `筛选出 ${items.length} 条 · 知识库共 ${kbData.items.length} 条`;
+    }
+    if (!items.length) {
+      kbList.innerHTML = '<div class="page-empty">没有匹配的问题，换个关键词试试。</div>';
+      return;
+    }
+    const topicTitle = {};
+    (kbData.topics || []).forEach((topic) => {
+      topicTitle[topic.key] = topic.title;
+    });
+    kbList.innerHTML = items.map((item) => `
+      <article class="kb-item">
+        <div class="kb-item-head">
+          <span class="kb-no">FAQ ${String(item.id).padStart(2, "0")}</span>
+          <span class="kb-topic">${escapeHtml(topicTitle[item.topic] || "其他")}</span>
+        </div>
+        <h3>${escapeHtml(item.question)}</h3>
+        <p>${escapeHtml(item.answer)}</p>
+        <div class="kb-item-foot">
+          <span class="kb-aliases">${(item.aliases || []).length} 个同义问法</span>
+          <button class="kb-ask-btn" type="button" data-kb-ask="${escapeHtml(item.question)}">去提问 →</button>
+        </div>
+      </article>`).join("");
+  }
+
+  async function loadFeedbackPage() {
+    if (!fbSummary || !fbRecent) return;
+    fbSummary.innerHTML = '<div class="fb-card"><span>总反馈</span><strong>…</strong><small>正在读取</small></div>';
+    fbRecent.innerHTML = "";
+    try {
+      const response = await fetch("/api/feedback/stats?limit=20");
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (!data.ok) throw new Error(data.message || "反馈数据不可用");
+      renderFeedbackPage(data);
+    } catch (error) {
+      fbSummary.innerHTML = `<div class="page-loading">反馈数据加载失败：${escapeHtml(error.message)}<button class="page-retry" type="button" data-retry-fb>重试</button></div>`;
+    }
+  }
+
+  function renderFeedbackPage(data) {
+    const summary = data.summary || {};
+    const total = Number(summary.total) || 0;
+    fbSummary.innerHTML = `
+      <div class="fb-card"><span>总反馈</span><strong>${total}</strong><small>有帮助 + 没帮助</small></div>
+      <div class="fb-card"><span>有帮助</span><strong>${Number(summary.helpful) || 0}</strong><small>用户认为答得对</small></div>
+      <div class="fb-card"><span>没帮助</span><strong>${Number(summary.not_helpful) || 0}</strong><small>需要补充知识</small></div>
+      <div class="fb-card"><span>满意率</span><strong>${total ? pct(summary.satisfaction_rate) + "%" : "--"}</strong><small>有帮助 / 总反馈</small></div>`;
+    const recent = Array.isArray(data.recent) ? data.recent : [];
+    if (!recent.length) {
+      fbRecent.innerHTML = '<div class="page-empty">还没有反馈记录，去问答页试试「有帮助 / 没帮助」。</div>';
+      return;
+    }
+    fbRecent.innerHTML = recent.map((item) => `
+      <div class="fb-row">
+        <span class="fb-time">${escapeHtml(String(item.timestamp || "").replace("T", " ").slice(5, 16) || "-")}</span>
+        <span class="fb-question" title="${escapeHtml(item.question)}">${escapeHtml(item.question || "（未记录问题）")}</span>
+        <span class="fb-pill ${item.helpful ? "is-good" : "is-bad"}">${item.helpful ? "有帮助" : "没帮助"}</span>
+      </div>`).join("");
   }
 
   function scrollToBottom(force, smooth) {
@@ -894,34 +1036,64 @@
     });
   }
 
-  if (metricsBtn) metricsBtn.addEventListener("click", openMetrics);
-  if (metricsClose) metricsClose.addEventListener("click", closeMetrics);
-  if (metricsModal) {
-    metricsModal.addEventListener("click", (event) => {
-      if (event.target.closest("[data-close-metrics]")) closeMetrics();
+  if (kbSearch) {
+    let kbTimer = null;
+    kbSearch.addEventListener("input", () => {
+      window.clearTimeout(kbTimer);
+      kbTimer = window.setTimeout(() => {
+        kbQuery = kbSearch.value.trim();
+        renderKbList();
+      }, 120);
     });
   }
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && metricsModal && metricsModal.classList.contains("is-open")) {
-      closeMetrics();
-    }
-  });
+  if (kbChips) {
+    kbChips.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-kb-topic]");
+      if (!chip) return;
+      kbTopic = chip.dataset.kbTopic;
+      renderKbChips();
+      renderKbList();
+    });
+  }
+  if (kbList) {
+    kbList.addEventListener("click", (event) => {
+      if (event.target.closest("[data-retry-kb]")) {
+        kbLoaded = false;
+        loadKnowledgeBase();
+        return;
+      }
+      const askBtn = event.target.closest("[data-kb-ask]");
+      if (!askBtn) return;
+      selectQuestion(askBtn.dataset.kbAsk);
+      setView("ask");
+    });
+  }
+  if (fbRefresh) fbRefresh.addEventListener("click", loadFeedbackPage);
+  if (fbSummary) {
+    fbSummary.addEventListener("click", (event) => {
+      if (event.target.closest("[data-retry-fb]")) loadFeedbackPage();
+    });
+  }
 
   setTopic(activeTopic, { notify: false });
   renderInspectorEmpty();
   autoResize();
   loadAiConfig();
 
-  if (new URLSearchParams(window.location.search).get("metrics") === "1") {
-    window.setTimeout(openMetrics, 350);
-  }
+  window.addEventListener("hashchange", () => setView(viewFromHash(), { hash: false }));
+  window.addEventListener("popstate", () => setView(viewFromHash(), { hash: false }));
 
-  const initialQuestion = new URLSearchParams(window.location.search).get("q");
+  const startupParams = new URLSearchParams(window.location.search);
+  const startView = startupParams.get("metrics") === "1" ? "eval" : viewFromHash();
+  setView(startView, { hash: false });
+
+  const initialQuestion = startupParams.get("q");
   if (initialQuestion) {
     input.value = initialQuestion;
     autoResize();
+    setView("ask", { hash: false });
     window.setTimeout(() => ask(initialQuestion), 260);
-  } else {
+  } else if (startView === "ask") {
     input.focus();
   }
 
