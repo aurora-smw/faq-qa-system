@@ -1,0 +1,3 @@
+# 可选依赖：本地训练模型（train.py）与在线重排（src/ml.py）
+# 不安装时 Web Demo 仍可运行，/api/ask?rerank=1 会回退到纯检索。
+scikit-learn>=1.3.0

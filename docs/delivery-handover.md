@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**30 项单元测试全过，检索指标与文档一致，Web Demo 15 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**35 项单元测试全过（含本地模型 5 项），检索指标与文档一致，本地训练模型与数据划分已落地，Web Demo 15 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -41,6 +41,8 @@ py -3 evaluate.py
 | `src/experiments.py` | 四种检索方案的对比与评估指标 |
 | `src/guardrails.py` | 隐私、提示注入、超范围问题的检索前拦截 |
 | `src/llm.py` | 可选 OpenAI 兼容模型适配、提示词构造、无 Key 失败回退 |
+| `train.py` | 本地训练：按 FAQ 分层划分数据、训练 FAQ/主题分类模型、评估重排 |
+| `src/ml.py` | 加载本地模型，对检索 Top-5 候选做概率重排（可选） |
 | `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（效果评估页数据） |
 
 前端：`web_static/app.css`、`web_static/app.js`、`web_static/manifest.webmanifest`、`web_static/sw.js`、`web_static/icons/`（192/512/180）。
@@ -53,6 +55,8 @@ py -3 evaluate.py
 | `data/query_aliases.json` | 查询归一化规则表 |
 | `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
 | `data/faq_topics.json` | 知识库页的主题分组与统计（由 FAQ CSV 生成） |
+| `data/splits/` | 训练/验证/测试划分（187/95/95），由 `train.py` 生成，固定种子可复现 |
+| `data/models/` | `faq_clf.joblib`（约 712 KB）与 `metrics.json`（划分、精度、重排实验） |
 
 运行期数据（**被 gitignore，不进包**）：`data/feedback.jsonl`、`data/pending_faqs.json`、`data/admin_audit.jsonl`。
 
@@ -80,9 +84,10 @@ py -3 evaluate.py
 | `README.md` / `README.en.md` | 中文/英文项目说明 |
 | `Dockerfile`、`docker-compose.yml`、`.dockerignore` | 容器化（本机无 Docker，未做真机构建） |
 | `configure_ai.ps1`、`.env.example` | 可选 AI 增强的本地配置（`.env` 不入库） |
+| `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，30 项，unittest）
+### 2.5 测试（`tests/`，35 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -93,21 +98,25 @@ py -3 evaluate.py
 | `tests/test_llm.py` | 2 | 无 Key 不联网、提示词保留检索上下文 |
 | `tests/test_admin.py` | 2 | 导入去重与待审核、审计倒序 |
 | `tests/test_web_pages.py` | 4 | 首页多视图标记、知识库数据、反馈统计接口、旧路由跳转 |
+| `tests/test_ml.py` | 5 | 划分确定性、三集不重叠、测试集覆盖 95 FAQ、不同种子、重排输出 |
 
 ```powershell
 py -3 -m unittest discover -s tests -v
 ```
 
+> 未安装 scikit-learn 时，`tests/test_ml.py` 的 5 项自动跳过，其余 30 项照常执行。
+
 ## 3. 本次复核结果（2026-12-11，实跑证据）
 
 | 项目 | 结果 |
 |---|---|
-| 单元测试 | `Ran 30 tests ... OK`（0.03s） |
+| 单元测试 | `Ran 35 tests ... OK` |
 | 数据统计 | `faq_count: 95`、`expanded_question_count: 377`、`alias_count: 282` |
 | 留一法 | Top-1 **0.8117**、Top-3 **0.9469**、MRR **0.8714** |
 | 细分 | 标准问法 Top-1 **0.9368**；别名问法 Top-1 **0.7695** |
 | Web Demo | 15 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/kb` 95 条、`/api/feedback/stats` 200、`/api/admin/audit` 200 |
 | AI 增强 | `/api/config` 返回 `available: true`、`deepseek-chat`（沿用本地 `.env`；本次**未**发起真实模型调用，避免耗额度） |
+| 本地模型 | `data/models/faq_clf.joblib` 712 KB；测试集 FAQ Top-1 **0.6105** / Top-3 **0.7474**，主题准确率 **0.8211**，测试集重排 Top-1 **0.7474 → 0.7684**；`/api/ml/info` ready，`rerank=1` 问答返回 `ml.applied: true` |
 | PPT | `python-pptx` 可打开，10 页；第 1/3/8 页文本数字与实跑一致（95/377/282、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
 
@@ -117,6 +126,7 @@ py -3 -m unittest discover -s tests -v
 - **端口被占**：`$env:FAQ_PORT=7861; py -3 web_demo.py`。
 - **公网访问**：`cloudflared tunnel --url http://127.0.0.1:7860`，域名每次不同，关机即失效；旧域名已下线，不要再对外发。
 - **反馈/审计数据在哪**：`data/feedback.jsonl`、`data/admin_audit.jsonl`，被 gitignore，提交包里没有，属正常。
+- **“模型重排”按钮是灰的**：没装 scikit-learn，或没跑过 `py -3 train.py`（缺 `data/models/faq_clf.joblib`）。装依赖并训练后刷新页面即可；不装模型也能用，只是重排回退为纯检索。
 
 ## 5. 剩余工作（都是人的活，不是代码缺功能）
 
