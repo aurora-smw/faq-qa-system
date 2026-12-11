@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T21:57:32",
+  "generated_at": "2026-12-11T22:21:51",
   "seed": 42,
   "splits": {
     "train": 187,
@@ -224,6 +224,168 @@
       "base_top3": 0.9158,
       "new_top3": 0.9263
     }
+  },
+  "curves": {
+    "faq_c": [
+      {
+        "C": 0.25,
+        "val_top1": 0.0105,
+        "val_top3": 0.6947
+      },
+      {
+        "C": 0.5,
+        "val_top1": 0.2737,
+        "val_top3": 0.6842
+      },
+      {
+        "C": 1.0,
+        "val_top1": 0.5579,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 2.0,
+        "val_top1": 0.5895,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 4.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7789
+      },
+      {
+        "C": 8.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7684
+      },
+      {
+        "C": 16.0,
+        "val_top1": 0.5789,
+        "val_top3": 0.7684
+      }
+    ],
+    "learning": [
+      {
+        "size": 20,
+        "train_top1": 1.0,
+        "val_top1": 0.1158,
+        "val_top3": 0.1474
+      },
+      {
+        "size": 40,
+        "train_top1": 1.0,
+        "val_top1": 0.1579,
+        "val_top3": 0.2421
+      },
+      {
+        "size": 60,
+        "train_top1": 1.0,
+        "val_top1": 0.1579,
+        "val_top3": 0.3158
+      },
+      {
+        "size": 90,
+        "train_top1": 1.0,
+        "val_top1": 0.2737,
+        "val_top3": 0.3789
+      },
+      {
+        "size": 120,
+        "train_top1": 1.0,
+        "val_top1": 0.3684,
+        "val_top3": 0.4632
+      },
+      {
+        "size": 150,
+        "train_top1": 0.9867,
+        "val_top1": 0.4211,
+        "val_top3": 0.5895
+      },
+      {
+        "size": 187,
+        "train_top1": 0.9947,
+        "val_top1": 0.5895,
+        "val_top3": 0.7684
+      }
+    ],
+    "alpha": [
+      {
+        "alpha": 0.0,
+        "base_top1": 0.7474,
+        "new_top1": 0.6316,
+        "base_top3": 0.9368,
+        "new_top3": 0.9053
+      },
+      {
+        "alpha": 0.1,
+        "base_top1": 0.7474,
+        "new_top1": 0.6526,
+        "base_top3": 0.9368,
+        "new_top3": 0.9474
+      },
+      {
+        "alpha": 0.2,
+        "base_top1": 0.7474,
+        "new_top1": 0.7053,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.3,
+        "base_top1": 0.7474,
+        "new_top1": 0.6947,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.4,
+        "base_top1": 0.7474,
+        "new_top1": 0.7263,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.5,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.6,
+        "base_top1": 0.7474,
+        "new_top1": 0.7579,
+        "base_top3": 0.9368,
+        "new_top3": 0.9579
+      },
+      {
+        "alpha": 0.7,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.8,
+        "base_top1": 0.7474,
+        "new_top1": 0.7368,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 0.9,
+        "base_top1": 0.7474,
+        "new_top1": 0.7368,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      },
+      {
+        "alpha": 1.0,
+        "base_top1": 0.7474,
+        "new_top1": 0.7474,
+        "base_top3": 0.9368,
+        "new_top3": 0.9368
+      }
+    ]
   },
   "model_file": "data/models/faq_clf.joblib",
   "model_size_kb": 710.7

@@ -36,7 +36,7 @@
 - 指标：留一法 Top-1 **81.17%**、Top-3 **94.69%**、MRR **0.8714**；
 - 细分：标准问法 Top-1 **93.68%**，别名问法 Top-1 **76.95%**；
 - 交互：多视图 App 式页面（问答 / 知识库 / 评估 / 反馈 / 关于）、Top-3 可解释候选、来源标签、豆包式逐段显示；
-- 评估：内置“效果评估”页，含方案对比曲线、标准/别名对比、置信度分桶；
+- 评估：内置“效果评估”页，含方案对比曲线、标准/别名对比、置信度分桶，以及本地模型的 C 扫描 / 学习曲线 / α 扫描；
 - 生成：可选 DeepSeek 润色，检索答案仍是事实来源；
 - 交付：GitHub、PPT、报告、演示脚本、打包文件。
 
@@ -186,7 +186,7 @@
 | 查询归一化 | 新增 `data/query_aliases.json`，处理校园简称、错别字、全半角；检索前归一化 | 别名 Top-1 相对当前 76.95% 有提升；原有测试全过 |
 | 反馈闭环 | 新增 `/api/feedback`，写 `data/feedback.jsonl`；结果卡增加“有帮助/没帮助” | 反馈可落盘；反馈统计页能看到满意度 |
 
-> 2026-12-11 状态：P0 三项均已落地，P1 的 SSE/停止、CSV 导入/审核、轻量护栏也已实现；并补齐本地训练模型与可复现数据划分（`train.py`、`src/ml.py`）。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback`、`/api/ask/stream`、`/admin` 和 `src/guardrails.py`；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714。本地模型在测试集上 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，重排 Top-1 74.74% → 76.84%；35 项测试通过。
+> 2026-12-11 状态：P0 三项均已落地，P1 的 SSE/停止、CSV 导入/审核、轻量护栏也已实现；并补齐本地训练模型与可复现数据划分（`train.py`、`src/ml.py`）。新增 `src/normalizer.py`、`data/query_aliases.json`、`POST /api/ask` 多轮 history、`POST /api/feedback`、`/api/ask/stream`、`/admin` 和 `src/guardrails.py`；归一化后 Top-1 81.17%、Top-3 94.69%、MRR 0.8714。本地模型在测试集上 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，重排 Top-1 74.74% → 76.84%；36 项测试通过。
 
 ### P1：2–4 天，提升演示完成度
 

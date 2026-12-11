@@ -250,6 +250,43 @@ def main() -> int:
             "accuracy": round(hit / len(index), 4) if index else 0.0,
         }
 
+    # 训练/调参曲线：正则强度 C 扫描 + 学习曲线（测试集不参与）
+    curve_c = []
+    for c_value in (0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0):
+        probe = LogisticRegression(max_iter=5000, C=c_value, n_jobs=-1).fit(x_train, y_train)
+        result = topk_accuracy(probe.predict_proba(x_val), [int(v) for v in probe.classes_], y_val)
+        curve_c.append({"C": c_value, "val_top1": result["top1"], "val_top3": result["top3"]})
+
+    rng = np.random.default_rng(args.seed)
+    learning = []
+    for size in sorted({20, 40, 60, 90, 120, 150, len(train)}):
+        if size > len(train):
+            continue
+        picked = rng.choice(len(train), size=size, replace=False)
+        subset = [train[i] for i in picked]
+        sub_vectorizer = TfidfVectorizer(
+            analyzer="char", ngram_range=(1, 3), sublinear_tf=True, min_df=1, norm="l2"
+        )
+        x_sub = sub_vectorizer.fit_transform([row["text"] for row in subset])
+        sub_clf = LogisticRegression(max_iter=5000, C=best_faq_c, n_jobs=-1).fit(
+            x_sub, [row["faq"] for row in subset]
+        )
+        train_hit = float(np.mean(sub_clf.predict(x_sub) == np.array([row["faq"] for row in subset])))
+        val_result = topk_accuracy(
+            sub_clf.predict_proba(sub_vectorizer.transform([row["text"] for row in val])),
+            [int(v) for v in sub_clf.classes_],
+            y_val,
+        )
+        learning.append(
+            {
+                "size": size,
+                "train_top1": round(train_hit, 4),
+                "val_top1": val_result["top1"],
+                "val_top3": val_result["top3"],
+            }
+        )
+    print("曲线：", [row["val_top1"] for row in learning], [row["val_top1"] for row in curve_c])
+
     retriever = FAQRetriever()
     retriever.build_index(
         [
@@ -323,6 +360,11 @@ def main() -> int:
             "test": topic_metrics,
         },
         "rerank": rerank,
+        "curves": {
+            "faq_c": curve_c,
+            "learning": learning,
+            "alpha": (rerank.get("val") or {}).get("alphas") or [],
+        },
         "model_file": str(model_path.relative_to(BASE_DIR)).replace("\\", "/"),
         "model_size_kb": round(model_path.stat().st_size / 1024, 1),
     }

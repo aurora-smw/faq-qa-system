@@ -2602,3 +2602,57 @@ body.metrics-open { overflow: hidden; }
   .fb-time { display: none; }
   .page-stats span { min-width: 0; }
 }
+
+.metrics-curves {
+  grid-column: 1 / -1;
+}
+
+.curve-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.curve-cell {
+  min-width: 0;
+  padding: 10px 12px 6px;
+  border-radius: 14px;
+  background: rgba(248, 247, 255, .72);
+  border: 1px solid rgba(109, 91, 208, .09);
+}
+
+.curve-cell strong {
+  display: block;
+  color: #3b3170;
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.curve-cell .chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.curve-cell small {
+  display: block;
+  margin: 2px 0 4px;
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
+.curve-note small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.75;
+}
+
+.curve-summary {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
