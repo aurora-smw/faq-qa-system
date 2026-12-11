@@ -130,4 +130,14 @@ py -3 -m unittest discover -s tests -v
 - GitHub：<https://github.com/aurora-smw/faq-qa-system>（`master`）
 - Gitee：<https://gitee.com/aurora-smw/faq-qa-system>（`master`）
 - 本地：`C:\Users\SMW\faq-qa-system-fixed`，唯一真源；旧副本 `default-workspace\faq-qa-system` 已归档到 `default-workspace\archive\faq-qa-system-2026-11-28\`，不再维护。
-- 同步记录：见文末（整理时自动补全）。
+- 同步记录（2026-12-11 整理时实测）：
+  - GitHub：已推送成功，`master` 已包含本次整理提交（当前哈希见 `git log -1`）。
+  - Gitee：**未推送成功**——本机没有 Gitee 的写权限凭证（`git push` 报 `could not read Username for 'https://gitee.com'`）。Gitee 当前落后 4 个提交（`29e5134`、`b4aa1e1`、`72139af` 和整理提交），需要你在本地执行一次：
+
+    ```powershell
+    cd C:\Users\SMW\faq-qa-system-fixed
+    git push origin master
+    ```
+
+    推送后弹出的登录窗口输入 Gitee 账号密码或私人令牌即可（令牌需带 `projects` 写权限）。
+  - 两个远端都推到 `master` 分支；本地的 `main` 是早期另一条陈旧分支，没有内容价值，不要用它提交。
