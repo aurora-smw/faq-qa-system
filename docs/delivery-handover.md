@@ -1,0 +1,133 @@
+# 交付交接说明（2026-12-11 复核版）
+
+> 这份文件是"昨天的代码与交付物"的总索引：谁在哪儿、怎么跑、验过什么、还差什么。
+> 全部内容都经过 2026-12-11 重新执行验证，不是照抄旧文档。
+
+## 0. 一句话状态
+
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**26 项单元测试全过，检索指标与文档一致，Web Demo 13 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+
+## 1. 三分钟跑起来
+
+```powershell
+cd C:\Users\SMW\faq-qa-system-fixed
+py -3 web_demo.py
+```
+
+- 页面：<http://127.0.0.1:7860/>
+- 数据管理页：<http://127.0.0.1:7860/admin>
+- 改端口：`$env:FAQ_PORT=7861` 后再启动
+- 依赖：`py -3 -m pip install -r requirements.txt`（本机已装：pandas / fastapi / uvicorn）
+
+只想看指标、不看页面：
+
+```powershell
+py -3 evaluate.py
+```
+
+## 2. 交付物清单
+
+### 2.1 代码（`src/` + 根目录）
+
+| 文件 | 作用 |
+|---|---|
+| `web_demo.py` | App 式 FastAPI Web Demo：问答、多轮、SSE 流式、反馈、后台、PWA 路由 |
+| `app.py` | 命令行版问答入口 |
+| `evaluate.py` | 留一法评估，输出 Top-1/Top-3/MRR 与标准/别名对比 |
+| `src/data_utils.py` | 读取 FAQ CSV 并展开别名问法 |
+| `src/normalizer.py` | 校园简称、口语、错别字、全半角归一化 |
+| `src/retriever.py` | 停用词过滤 + 字符级 IDF 加权 + 余弦相似度检索 |
+| `src/experiments.py` | 四种检索方案的对比与评估指标 |
+| `src/guardrails.py` | 隐私、提示注入、超范围问题的检索前拦截 |
+| `src/llm.py` | 可选 OpenAI 兼容模型适配、提示词构造、无 Key 失败回退 |
+| `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（页面"效果评估"面板数据） |
+
+前端：`web_static/app.css`、`web_static/app.js`、`web_static/manifest.webmanifest`、`web_static/sw.js`、`web_static/icons/`（192/512/180）。
+
+### 2.2 数据
+
+| 文件 | 说明 |
+|---|---|
+| `data/faq_knowledge_base.csv` | 95 条标准 FAQ，展开后 377 条检索样本（含 282 条别名问法） |
+| `data/query_aliases.json` | 查询归一化规则表 |
+| `data/eval_dashboard.json` | 评估面板数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
+
+运行期数据（**被 gitignore，不进包**）：`data/feedback.jsonl`、`data/pending_faqs.json`、`data/admin_audit.jsonl`。
+
+### 2.3 文档（`docs/`）
+
+| 文件 | 用途 |
+|---|---|
+| `docs/delivery-handover.md` | 本文件，总索引 |
+| `docs/final-deliverables.md` | 最终交付清单与验证结论 |
+| `docs/final-project-report.md` | 课程大作业正式报告 |
+| `docs/p2-evaluation.md` | P2 评估：混合检索对比、Docker、PWA、审计、LICENSE |
+| `docs/github-benchmark.md` | 同类项目调研与 P0/P1/P2 优先级 |
+| `docs/submission-checklist.md` | 提交材料清单与检查项 |
+| `docs/submission-video-script.md` | 1–2 分钟演示视频脚本 |
+| `docs/defense-script.md`、`docs/defense-qa.md`、`docs/demo-flow.md` | 答辩讲稿、常见问答、演示流程 |
+| `docs/ppt-*.md` | PPT 提纲、讲稿、排版、精简版等多份文案 |
+| `docs/task-book.md`、`docs/report-template.md`、`docs/implementation-plan.md`、`docs/environment-status.md`、`docs/project-report-draft.md` | 任务书、模板、实施计划、环境说明、报告草稿 |
+
+### 2.4 答辩与提交材料
+
+| 文件 | 说明 |
+|---|---|
+| `FAQ-defense-final-submission.pptx` | 10 页正式答辩 PPT（426 KB） |
+| `FAQ-submission-package.zip` | 提交打包（由 `git archive HEAD` 生成，只含跟踪文件） |
+| `README.md` / `README.en.md` | 中文/英文项目说明 |
+| `Dockerfile`、`docker-compose.yml`、`.dockerignore` | 容器化（本机无 Docker，未做真机构建） |
+| `configure_ai.ps1`、`.env.example` | 可选 AI 增强的本地配置（`.env` 不入库） |
+| `LICENSE` | MIT |
+
+### 2.5 测试（`tests/`，26 项，unittest）
+
+| 文件 | 项数 | 覆盖 |
+|---|---:|---|
+| `tests/test_retriever.py` | 5 | 精确命中、口语改写、Top-3 去重、停用词、低置信度 |
+| `tests/test_normalizer.py` | 5 | 常见简称、全半角与空格、幂等性、短语优先、不误扩展 |
+| `tests/test_memory_feedback.py` | 7 | 多轮指代、history 截断与角色过滤、提示词隔离、反馈写读 |
+| `tests/test_guardrails.py` | 5 | 隐私、注入、超范围、空输入、正常校园问题放行 |
+| `tests/test_llm.py` | 2 | 无 Key 不联网、提示词保留检索上下文 |
+| `tests/test_admin.py` | 2 | 导入去重与待审核、审计倒序 |
+
+```powershell
+py -3 -m unittest discover -s tests -v
+```
+
+## 3. 本次复核结果（2026-12-11，实跑证据）
+
+| 项目 | 结果 |
+|---|---|
+| 单元测试 | `Ran 26 tests ... OK`（0.03s） |
+| 数据统计 | `faq_count: 95`、`expanded_question_count: 377`、`alias_count: 282` |
+| 留一法 | Top-1 **0.8117**、Top-3 **0.9469**、MRR **0.8714** |
+| 细分 | 标准问法 Top-1 **0.9368**；别名问法 Top-1 **0.7695** |
+| Web Demo | 13 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/admin/audit` 200 |
+| AI 增强 | `/api/config` 返回 `available: true`、`deepseek-chat`（沿用本地 `.env`；本次**未**发起真实模型调用，避免耗额度） |
+| PPT | `python-pptx` 可打开，10 页；第 1/3/8 页文本数字与实跑一致（95/377/282、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
+| 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
+
+## 4. 常见问题
+
+- **页面能开但 AI 按钮是灰的**：没有 `.env` 或 key 为空。运行 `.\configure_ai.ps1` 或手工写 `.env`（`DEEPSEEK_API_KEY / DEEPSEEK_MODEL / DEEPSEEK_BASE_URL`）后重启。没配也能用，只是纯检索、不润色。
+- **端口被占**：`$env:FAQ_PORT=7861; py -3 web_demo.py`。
+- **公网访问**：`cloudflared tunnel --url http://127.0.0.1:7860`，域名每次不同，关机即失效；旧域名已下线，不要再对外发。
+- **反馈/审计数据在哪**：`data/feedback.jsonl`、`data/admin_audit.jsonl`，被 gitignore，提交包里没有，属正常。
+
+## 5. 剩余工作（都是人的活，不是代码缺功能）
+
+| # | 事项 | 归属 | 现状 |
+|---|---|---|---|
+| 1 | 录 1–2 分钟演示视频（按 `docs/submission-video-script.md`） | 你 | 未录 |
+| 2 | 课程平台填仓库链接、上传 PPT/报告/视频 | 你 | 未提交 |
+| 3 | Docker 真机 `docker compose up --build` 验证 | 有 Docker 的机器 | 本机无 Docker，仅静态检查 |
+| 4 | 长期公网访问（稳定服务器或隧道方案） | 你定 | 按需现开即可 |
+| 5 | 可选后续开发：学生手册 PDF/Markdown 入库、登录权限体系 | 待你点头 | 未开始 |
+
+## 6. 仓库同步状态
+
+- GitHub：<https://github.com/aurora-smw/faq-qa-system>（`master`）
+- Gitee：<https://gitee.com/aurora-smw/faq-qa-system>（`master`）
+- 本地：`C:\Users\SMW\faq-qa-system-fixed`，唯一真源；旧副本 `default-workspace\faq-qa-system` 已归档到 `default-workspace\archive\faq-qa-system-2026-11-28\`，不再维护。
+- 同步记录：见文末（整理时自动补全）。

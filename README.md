@@ -20,7 +20,7 @@
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
 - Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
-- 在线演示（临时 Cloudflare Tunnel，可能轮换）：<https://evaluate-apr-whose-cheers.trycloudflare.com>
+- 在线演示：默认在本机运行；需要公网临时链接时，用 `cloudflared tunnel --url http://127.0.0.1:7860` 现开一条隧道（域名每次不同，关机或关闭隧道即失效）
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
