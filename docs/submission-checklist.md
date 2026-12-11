@@ -2,11 +2,10 @@
 
 ## 一、仓库链接
 
-项目已上传到 GitHub 和 Gitee：
+项目已上传到 GitHub：
 
 ```text
 GitHub：https://github.com/aurora-smw/faq-qa-system
-Gitee： https://gitee.com/aurora-smw/faq-qa-system
 ```
 
 本地项目目录：

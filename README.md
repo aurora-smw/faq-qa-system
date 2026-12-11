@@ -19,7 +19,6 @@
 ## 在线访问
 
 - GitHub 仓库：<https://github.com/aurora-smw/faq-qa-system>
-- Gitee 仓库：<https://gitee.com/aurora-smw/faq-qa-system>
 - 在线演示：默认在本机运行；需要公网临时链接时，用 `cloudflared tunnel --url http://127.0.0.1:7860` 现开一条隧道（域名每次不同，关机或关闭隧道即失效）
 
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
@@ -260,7 +259,7 @@ docker run --rm -p 7860:7860 faq-qa-system
 .\configure_ai.ps1
 ```
 
-脚本会隐藏输入 Key，写入本地 `.env`，停止旧的 Web Demo 并重新启动页面。`.env` 已被 `.gitignore` 忽略，不会提交到 GitHub/Gitee。
+脚本会隐藏输入 Key，写入本地 `.env`，停止旧的 Web Demo 并重新启动页面。`.env` 已被 `.gitignore` 忽略，不会提交到 GitHub。
 
 也可以手动设置环境变量：
 

@@ -28,7 +28,7 @@ DEEPSEEK_MODEL=deepseek-chat
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 "@
 [System.IO.File]::WriteAllText($envPath, $content, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "已写入 .env（不会提交到 GitHub/Gitee）。" -ForegroundColor Green
+Write-Host "已写入 .env（不会提交到 GitHub）。" -ForegroundColor Green
 
 # Stop the existing local demo if it is the process listening on 7860.
 $listener = Get-NetTCPConnection -LocalPort 7860 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1

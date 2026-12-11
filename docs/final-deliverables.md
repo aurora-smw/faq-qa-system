@@ -131,7 +131,8 @@ cloudflared tunnel --url http://127.0.0.1:7860
 ## 七、仓库链接
 
 - GitHub：https://github.com/aurora-smw/faq-qa-system
-- Gitee：https://gitee.com/aurora-smw/faq-qa-system
+
+> Gitee 仓库已暂停使用，仅维护 GitHub。
 
 ## 八、仍待完成（都依赖人工或外部环境，代码侧无遗留）
 
@@ -140,4 +141,4 @@ cloudflared tunnel --url http://127.0.0.1:7860
 - 在课程平台填写仓库链接并上传 PPT、报告和视频
 - 如需长期公网访问，需要部署到稳定服务器或按需重建隧道
 
-> 2026-12-11 复核：GitHub 与 Gitee 已对齐到同一提交；上述四项均需人的账号或外部环境，不再是代码问题。
+> 2026-12-11 复核：GitHub `master` 已与本地一致；上述四项均需人的账号或外部环境，不再是代码问题。
