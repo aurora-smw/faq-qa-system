@@ -13,7 +13,7 @@
 - `tools/build_eval_dashboard.py`：生成 `data/eval_dashboard.json`
 - `data/faq_knowledge_base.csv`：校园教务 FAQ 知识库
 - `data/query_aliases.json`：查询归一化规则
-- `data/eval_dashboard.json`：页面“效果评估”面板数据
+- `data/eval_dashboard.json`：页面“效果评估”页数据
 - `web_static/app.css`、`web_static/app.js`：Web Demo 前端资源
 - `web_static/manifest.webmanifest`、`web_static/sw.js`、`web_static/icons/`：PWA 清单、Service Worker 与图标
 - `Dockerfile`、`docker-compose.yml`、`.dockerignore`：容器化运行
@@ -62,7 +62,7 @@ FAQ-defense-final-submission.pptx
 - 共 10 页
 - 已用 `python-pptx` 重新打开检查
 - 第 1、3、4、8、9、10 页已通过 `office_render` 视觉检查
-- 第 8 页已加入留一法 Top-1 / Top-3 准确率与“效果评估”面板截图
+- 第 8 页已加入留一法 Top-1 / Top-3 准确率与“效果评估”页截图
 
 ## 五、验证结果
 
@@ -77,11 +77,11 @@ FAQ-defense-final-submission.pptx
 - API 返回 `OK=True`，候选数为 3，候选按 FAQ 去重
 - `/api/metrics` 返回四种方案、置信度分桶和标准/别名对比
 - App式 Web Demo 已启动并完成桌面端、移动端截图验证
-- 页面内置“效果评估”面板，桌面端与移动端均无横向溢出
+- 页面内置“智能问答 / 知识库 / 效果评估 / 反馈统计 / 关于”五个界面，桌面端与移动端均无横向溢出
 - 页面顶部提供“AI 增强”开关：未配置 Key 时显示为灰色未启用，点击会提示配置方式；配置后才会调用模型，失败自动回退
 - DeepSeek Key 已通过本地 `.env` 配置，真实调用验证：`ai_used=True`、`answer_origin=model`，来源显示“AI 润色”
 - 多轮会话：最近 3 轮 history 传入提示词；`那需要什么材料？` 等指代问法会结合上一轮问题检索
-- 反馈闭环：每条回答可点“有帮助/没帮助”，写入 `data/feedback.jsonl`，评估面板显示总反馈、满意率和分项
+- 反馈闭环：每条回答可点“有帮助/没帮助”，写入 `data/feedback.jsonl`，反馈统计页显示总反馈、满意率和最近记录
 - SSE 流式：`/api/ask/stream` 逐片返回，页面边收边显示，支持“停止”并保留已生成内容
 - 护栏：隐私、提示注入、超范围请求在检索前被拦截，不访问知识库或模型
 - 后台管理：`/admin` 支持 CSV 导入、去重、待审核、通过/拒绝；通过后才写入 FAQ 并重建索引
@@ -89,9 +89,9 @@ FAQ-defense-final-submission.pptx
 - PWA：manifest、Service Worker 与 192/512/180 图标已注册，浏览器可安装为独立窗口
 - Docker：提供 `Dockerfile`、`docker-compose.yml`；本机未安装 Docker，未执行镜像构建
 - License：MIT
-- 26 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2、护栏 5、后台/审计 2）
+- 30 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2、护栏 5、后台/审计 2、Web 页面/接口 4）
 - PPT 可被 `python-pptx` 打开，共 10 页
-- 2026-12-11 交付复核：26 项单元测试再次全过；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 13 项接口检查（首页、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、管理审计）全部通过；PPT 10 页文本指标与实跑一致
+- 2026-12-11 交付复核：30 项单元测试再次全过；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 10 页文本指标与实跑一致
 
 ## 六、当前运行方式
 

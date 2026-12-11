@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**26 项单元测试全过，检索指标与文档一致，Web Demo 13 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**30 项单元测试全过，检索指标与文档一致，Web Demo 15 项接口检查全过，PPT 10 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -40,7 +40,7 @@ py -3 evaluate.py
 | `src/experiments.py` | 四种检索方案的对比与评估指标 |
 | `src/guardrails.py` | 隐私、提示注入、超范围问题的检索前拦截 |
 | `src/llm.py` | 可选 OpenAI 兼容模型适配、提示词构造、无 Key 失败回退 |
-| `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（页面"效果评估"面板数据） |
+| `tools/build_eval_dashboard.py` | 生成 `data/eval_dashboard.json`（效果评估页数据） |
 
 前端：`web_static/app.css`、`web_static/app.js`、`web_static/manifest.webmanifest`、`web_static/sw.js`、`web_static/icons/`（192/512/180）。
 
@@ -50,7 +50,7 @@ py -3 evaluate.py
 |---|---|
 | `data/faq_knowledge_base.csv` | 95 条标准 FAQ，展开后 377 条检索样本（含 282 条别名问法） |
 | `data/query_aliases.json` | 查询归一化规则表 |
-| `data/eval_dashboard.json` | 评估面板数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
+| `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案） |
 
 运行期数据（**被 gitignore，不进包**）：`data/feedback.jsonl`、`data/pending_faqs.json`、`data/admin_audit.jsonl`。
 
@@ -80,7 +80,7 @@ py -3 evaluate.py
 | `configure_ai.ps1`、`.env.example` | 可选 AI 增强的本地配置（`.env` 不入库） |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，26 项，unittest）
+### 2.5 测试（`tests/`，30 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -99,11 +99,11 @@ py -3 -m unittest discover -s tests -v
 
 | 项目 | 结果 |
 |---|---|
-| 单元测试 | `Ran 26 tests ... OK`（0.03s） |
+| 单元测试 | `Ran 30 tests ... OK`（0.03s） |
 | 数据统计 | `faq_count: 95`、`expanded_question_count: 377`、`alias_count: 282` |
 | 留一法 | Top-1 **0.8117**、Top-3 **0.9469**、MRR **0.8714** |
 | 细分 | 标准问法 Top-1 **0.9368**；别名问法 Top-1 **0.7695** |
-| Web Demo | 13 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/admin/audit` 200 |
+| Web Demo | 15 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/kb` 95 条、`/api/feedback/stats` 200、`/api/admin/audit` 200 |
 | AI 增强 | `/api/config` 返回 `available: true`、`deepseek-chat`（沿用本地 `.env`；本次**未**发起真实模型调用，避免耗额度） |
 | PPT | `python-pptx` 可打开，10 页；第 1/3/8 页文本数字与实跑一致（95/377/282、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
