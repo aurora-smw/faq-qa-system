@@ -122,7 +122,8 @@
 3. **轻量检索模块**：完成停用词过滤、字符切分、向量构建、相似度计算和Top-K排序；
 4. **命令行Demo**：支持用户在终端输入问题并查看答案；
 5. **App式 FastAPI Web Demo**：支持通过浏览器访问系统并进行交互式问答；
-6. **评估脚本**：统计FAQ数量、展开问题数量、别名问法数量，并计算留一法Top-1/Top-3准确率与MRR。
+6. **评估脚本**：统计FAQ数量、展开问题数量、别名问法数量，并计算留一法Top-1/Top-3准确率与MRR；
+7. **本地模型训练平台**：数据管理、模型配置、训练管理、模型管理、推理预测五个页面，把“划分数据—选模型—训练—保存—预测”的完整流程搬进 Web Demo。
 
 当前项目主要文件包括：
 
@@ -131,7 +132,9 @@
 - `src/retriever.py`：轻量检索器；
 - `app.py`：命令行问答入口；
 - `web_demo.py`：FastAPI网页演示入口；
-- `web_static/app.css`、`web_static/app.js`：Web Demo 前端样式与交互；
+- `web_static/app.css`、`web_static/app.js`：Web Demo 前端样式与交互（深色侧边栏 + 10 个视图）；
+- `src/ml.py`、`train.py`：本地模型重排与训练脚本；
+- `src/training_platform.py`：训练平台后端（划分、训练线程、模型注册表、预测）；
 - `evaluate.py`：数据统计与留一法评估脚本。
 
 ---
@@ -146,7 +149,7 @@
 4. 命令行程序能够成功启动和退出；
 5. 轻量检索器能够对典型问题返回正确匹配；
 6. App式 Web Demo已成功启动，并能够响应首页和问答接口请求；
-7. 答辩PPT已生成到项目根目录 `FAQ-defense-final-submission.pptx`，共10页。
+7. 答辩PPT已生成到项目根目录 `FAQ-defense-final-submission.pptx`，共11页（新增“本地模型训练平台”一页）。
 
 评估脚本输出如下统计结果：
 
@@ -199,7 +202,7 @@ Web Demo 顶部提供“智能问答 / 知识库 / 效果评估 / 反馈统计 /
 2. **多轮上下文**：前端保留最近 6 条消息，`POST /api/ask` 携带 `history`；后端只把最近 3 轮传给模型提示词，并对“那/这个/它/还/再/然后”等明显指代问法先用上一轮问题补全检索 query，避免“那需要什么材料”丢失主语。
 3. **反馈闭环**：每条回答下方有“有帮助/没帮助”，`POST /api/feedback` 以 JSONL 追加到 `data/feedback.jsonl`；反馈统计页读取后展示总反馈、满意率和最近记录，便于后续错误分析。
 
-当前 36 项单元测试覆盖检索、归一化、多轮指代、反馈写读、隐私/注入护栏、模型回退、Web 页面接口以及数据划分与模型重排（未安装 scikit-learn 时模型 5 项自动跳过）；回答通过 SSE 分片返回，支持停止生成；后台 `/admin` 支持 CSV 导入、去重、待审核和通过/拒绝。
+当前 43 项单元测试覆盖检索、归一化、多轮指代、反馈写读、隐私/注入护栏、模型回退、Web 页面接口、数据划分与模型重排、训练平台（未安装 scikit-learn 时 5 项模型测试与 2 项训练推理测试自动跳过）；回答通过 SSE 分片返回，支持停止生成；后台 `/admin` 支持 CSV 导入、去重、待审核和通过/拒绝。
 
 典型问答测试包括：
 
@@ -229,6 +232,26 @@ Web Demo 顶部提供“智能问答 / 知识库 / 效果评估 / 反馈统计 /
 
 ![本地模型重排](ml-preview.png)
 
+### 7.4 本地模型训练平台
+
+参照课堂演示视频的“数据管理 → 模型配置 → 训练管理 → 模型管理 → 推理预测”流程，项目把训练过程做成了 5 个页面（`src/training_platform.py` + `web_demo.py` 路由 + `web_static/app.js` 交互），全部在本机 CPU 上完成：
+
+| 页面 | 实现要点 |
+| --- | --- |
+| 数据管理 | 95 条标准 FAQ 展开 377 条样本；展示 6 类主题分布（138/83/43/40/37/36）与 12 条样本预览；70/15/15 滑杆 + Batch Size + 固定种子 42，点“执行划分”把 `train/val/test` 写入 `data/splits/*.jsonl` |
+| 模型配置 | 三种本地模型：`TF-IDF + LogisticRegression`（正则强度 C 0.25–16）、`TF-IDF + RandomForest`（100/200/400 棵树）、`TF-IDF + KNN`（k=3/5/9）；右侧实时展示当前模型的向量器与分类器结构摘要 |
+| 训练管理 | 训练在后台 daemon 线程执行，逐轮写日志并推送状态：进度、训练/验证损失与准确率曲线、开始/停止按钮；完成后显示验证 Top-1、验证损失、主题准确率、模型大小与耗时（本机约 11 秒） |
+| 模型管理 | 保存当前模型为 joblib（注册表 `data/models/index.json`）、加载历史模型并热替换问答重排器、下载、删除；可选 ONNX 导出（需 `skl2onnx`，未安装时给出提示） |
+| 推理预测 | 输入问题 → 主题类别 + Top-1 置信度 + Top-3 FAQ 概率条，用于观察模型输出与检索结果的差异 |
+
+接口：`GET /api/train/state`、`POST /api/train/dataset`、`GET /api/train/options`、`POST /api/train/config`、`POST /api/train/start`、`POST /api/train/stop`、`GET /api/train/models`、`POST /api/train/models/save|load|delete`、`GET /api/train/models/download`、`POST /api/train/onnx`、`POST /api/train/predict`。
+
+![训练平台 · 数据管理](train-data.png)
+
+![训练平台 · 训练管理](train-done.png)
+
+说明：训练平台把产物写入 `data/models/`（默认 `faq_clf.joblib`），与 `train.py` 生成的正式重排模型同目录；演示后执行 `py -3 train.py` 即可恢复正式指标（测试集 Top-1 61.05% / Top-3 74.74%）。训练平台新增 7 项测试（划分覆盖、重划分、预览字段、模型选项、非法类型、预测排序、空输入），总计 43 项；无 scikit-learn 时 5 项模型测试与 2 项训练推理测试自动跳过，其余 36 项照常通过。
+
 ---
 
 ## 8. 项目成果
@@ -241,11 +264,12 @@ Web Demo 顶部提供“智能问答 / 知识库 / 效果评估 / 反馈统计 /
 4. App式 FastAPI Web Demo；
 5. 数据统计、评估脚本与可视化效果评估页；
 6. 本地训练模型（FAQ/主题分类）与可复现的训练/验证/测试划分；
-7. 项目README与任务文档；
-8. 项目报告草稿；
-9. 答辩讲稿、演示流程、答辩问答；
-10. 多版本PPT文案；
-11. 10页正式答辩PPT `FAQ-defense-final-submission.pptx`。
+7. 本地模型训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）；
+8. 项目README与任务文档；
+9. 项目报告草稿；
+10. 答辩讲稿、演示流程、答辩问答；
+11. 多版本PPT文案；
+12. 11页正式答辩PPT `FAQ-defense-final-submission.pptx`（新增“本地模型训练平台”一页）。
 
 这些成果能够支持本项目作为自然语言处理课程大作业进行展示和答辩。
 

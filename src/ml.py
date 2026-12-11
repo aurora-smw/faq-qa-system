@@ -39,6 +39,14 @@ class ModelReranker:
             return
         self.ready = True
 
+    def reload(self) -> bool:
+        """重新读取磁盘上的模型（模型管理页切换模型后调用）。"""
+        self.bundle = None
+        self.ready = False
+        self.error = ""
+        self._load()
+        return self.ready
+
     @property
     def alpha(self) -> float:
         if not self.ready:

@@ -10,7 +10,7 @@ C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
 
 ## 结构检查
 
-- 幻灯片总数：10页
+- 幻灯片总数：11页
 - 已用 `python-pptx` 重新打开并检查
 - 每页均包含文本内容
 - 第8页已加入留一法准确率：Top-1 81.17%，Top-3 94.69%
@@ -18,7 +18,7 @@ C:\Users\SMW\faq-qa-system-fixed\FAQ-defense-final-submission.pptx
 
 ## 视觉检查
 
-已使用 `office_render` 对第1、3、4、8、9、10页完成渲染检查：
+已使用 `office_render` 对第1、3、4、5、6、8、9、10页完成渲染检查：
 
 - 技术路线页：IDF 加权与 FAQ 去重文案正常，无溢出
 - 验证结果页：四项指标与效果评估页截图显示完整，无重叠

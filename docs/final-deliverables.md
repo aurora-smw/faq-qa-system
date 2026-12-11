@@ -42,7 +42,7 @@
 
 ## 三、答辩材料
 
-- `FAQ-defense-final-submission.pptx`：10页正式答辩PPT
+- `FAQ-defense-final-submission.pptx`：11页正式答辩PPT（新增“本地模型训练平台”页）
 - `docs/ppt-outline.md`：PPT 提纲
 - `docs/ppt-full-script.md`：正式答辩 PPT 讲稿版
 - `docs/ppt-short-slides.md`：精简上屏版
@@ -63,9 +63,9 @@
 FAQ-defense-final-submission.pptx
 ```
 
-- 共 10 页
+- 共 11 页
 - 已用 `python-pptx` 重新打开检查
-- 第 1、3、4、8、9、10 页已通过 `office_render` 视觉检查
+- 第 1、3、4、5、6、8、9、10 页已通过 `office_render` 视觉检查
 - 第 8 页已加入留一法 Top-1 / Top-3 准确率与“效果评估”页截图
 
 ## 五、验证结果
@@ -93,10 +93,10 @@ FAQ-defense-final-submission.pptx
 - PWA：manifest、Service Worker 与 192/512/180 图标已注册，浏览器可安装为独立窗口
 - Docker：提供 `Dockerfile`、`docker-compose.yml`；本机未安装 Docker，未执行镜像构建
 - License：MIT
-- 36 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2、护栏 5、后台/审计 2、Web 页面/接口 5、数据划分/重排 5）
-- PPT 可被 `python-pptx` 打开，共 10 页
+- 43 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2、护栏 5、后台/审计 2、Web 页面/接口 5、数据划分/重排 5）
+- PPT 可被 `python-pptx` 打开，共 11 页
 - 本地训练模型：`py -3 train.py` 训练 95 类 FAQ 分类与 6 类主题分类；测试集 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，测试集重排 Top-1 74.74% → 76.84%；`/api/ml/info` ready，页面“模型重排”按钮可用（默认关闭）
-- 2026-12-11 交付复核：36 项单元测试再次全过（含本地模型 5 项）；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 10 页文本指标与实跑一致
+- 2026-12-11 交付复核：43 项单元测试再次全过（含本地模型 5 项；训练平台 2 项需 sklearn）；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 11 页文本指标与实跑一致
 
 ## 六、当前运行方式
 

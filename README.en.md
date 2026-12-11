@@ -8,11 +8,12 @@ Top-3 candidate panel, offline evaluation tooling and PWA support.
 
 - 95 standard FAQs + 282 alias questions (377 retrieval samples)
 - Character-level TF-IDF retrieval with FAQ de-duplication and a low-confidence fallback
-- Web demo with five views: **Ask / Knowledge Base / Evaluation / Feedback / About**
+- Dark-sidebar workspace with 10 entries: **Ask / Knowledge Base / Evaluation / Feedback / About** plus five training pages
+- Training platform: dataset split (70/15/15), model config (LR/RF/KNN sweep), live training with loss curve and stop, model registry (save/load/download/delete/ONNX), inference with Top-3 confidence
 - Explainable Top-3 candidates, SSE streaming answers with stop, multi-turn memory
 - Lightweight guardrails (privacy, prompt injection, out-of-scope requests)
 - Admin page for CSV import, review and audit; optional LLM polish via any OpenAI-compatible API
-- 36 unit tests (5 model tests skip without scikit-learn), offline leave-one-out evaluation (Top-1 81.17% / Top-3 94.69% / MRR 0.8714)
+- 43 unit tests (5 model + 2 training-inference tests skip without scikit-learn), offline leave-one-out evaluation (Top-1 81.17% / Top-3 94.69% / MRR 0.8714)
 - Optional local model: 95-class FAQ + 6-class topic classifiers trained with scikit-learn,
 deterministic 187/95/95 train/val/test split, and Top-5 rerank fusion (alpha=0.6)
 
@@ -36,13 +37,13 @@ Optional AI polish (off by default):
 
 ```
 data/        FAQ CSV, alias map, evaluation dashboard data, splits/ and models/
-src/         loader, retriever, normalizer, guardrails, LLM client, ml reranker
+src/         loader, retriever, normalizer, guardrails, LLM client, ml reranker, training_platform
 web_static/  CSS / JS / PWA manifest and icons
 web_demo.py  FastAPI app and page templates
-tests/       unittest suite (36 tests)
+tests/       unittest suite (43 tests)
 train.py     local training: split, classifiers, rerank evaluation
 tools/       evaluation dashboard builder
-docs/        report, defense deck notes, screenshots, handover guide
+docs/        report, defense deck notes, screenshots (including training pages), handover guide
 ```
 
 ## Docs
@@ -50,6 +51,12 @@ docs/        report, defense deck notes, screenshots, handover guide
 - [Project report](docs/final-project-report.md)
 - [Defense Q&A](docs/defense-qa.md)
 - [Handover guide](docs/delivery-handover.md)
+
+## Training platform screens
+
+![Dataset](./docs/train-data.png)
+
+![Training run](./docs/train-done.png)
 
 ## License
 
