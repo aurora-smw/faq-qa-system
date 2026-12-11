@@ -91,6 +91,7 @@ FAQ-defense-final-submission.pptx
 - License：MIT
 - 26 项单元测试全部通过（检索 5、归一化 5、多轮/反馈 7、模型 2、护栏 5、后台/审计 2）
 - PPT 可被 `python-pptx` 打开，共 10 页
+- 2026-12-11 交付复核：26 项单元测试再次全过；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 13 项接口检查（首页、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、管理审计）全部通过；PPT 10 页文本指标与实跑一致
 
 ## 六、当前运行方式
 
@@ -119,22 +120,24 @@ http://127.0.0.1:7860/
 http://127.0.0.1:7860/admin
 ```
 
-临时公网地址（Cloudflare Tunnel，可能轮换）：
+临时公网地址（按需现开，不常驻）：
 
-```text
-https://evaluate-apr-whose-cheers.trycloudflare.com
+```powershell
+cloudflared tunnel --url http://127.0.0.1:7860
 ```
 
-公网链接为临时 Cloudflare Tunnel，电脑关机或隧道关闭后会失效，域名也可能轮换。
+上一版的临时 Cloudflare Tunnel 域名已失效下线，不再公布固定地址；需要公网演示时再执行上面的命令，每次域名不同，电脑关机或隧道关闭即失效。
 
 ## 七、仓库链接
 
 - GitHub：https://github.com/aurora-smw/faq-qa-system
 - Gitee：https://gitee.com/aurora-smw/faq-qa-system
 
-## 八、仍待完成
+## 八、仍待完成（都依赖人工或外部环境，代码侧无遗留）
 
-- 在有 Docker 的机器上执行一次 `docker compose up --build` 做真实镜像验证
+- 在有 Docker 的机器上执行一次 `docker compose up --build` 做真实镜像验证（本机未安装 Docker，只做了静态检查）
 - 按 `docs/submission-video-script.md` 录制 1–2 分钟演示视频
 - 在课程平台填写仓库链接并上传 PPT、报告和视频
-- 如需长期公网访问，需要部署到稳定服务器或重新建立隧道
+- 如需长期公网访问，需要部署到稳定服务器或按需重建隧道
+
+> 2026-12-11 复核：GitHub 与 Gitee 已对齐到同一提交；上述四项均需人的账号或外部环境，不再是代码问题。

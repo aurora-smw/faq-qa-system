@@ -111,10 +111,12 @@ expanded_question_count: 377
 alias_count: 282
 eval_sample_count: 377
 eval_method: leave-one-out
-top1_accuracy: 0.7984
-top3_accuracy: 0.9496
+top1_accuracy: 0.8117
+top3_accuracy: 0.9469
 mrr: 0.8714
 ```
+
+> 复核：2026-12-11 重新执行 `py -3 evaluate.py` 与 26 项单元测试，以上为本次实跑结果（标准问法 Top-1 93.68%，别名问法 Top-1 76.95%）。
 
 Web Demo：
 
