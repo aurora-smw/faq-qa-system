@@ -129,7 +129,7 @@ py -3 -m unittest discover -s tests -v
 
 - GitHub：<https://github.com/aurora-smw/faq-qa-system>（`master`）
 - Gitee：<https://gitee.com/aurora-smw/faq-qa-system>（`master`）
-- 本地：`C:\Users\SMW\faq-qa-system-fixed`，唯一真源；旧副本 `default-workspace\faq-qa-system` 已归档到 `default-workspace\archive\faq-qa-system-2026-11-28\`，不再维护。
+- 本地：`C:\Users\SMW\faq-qa-system-fixed`，唯一真源。旧副本 `default-workspace\faq-qa-system`（11-28 版）仍在原处：该工作区禁止删除/重命名目录，无法整体归档；已逐文件核对，其内容全部被本仓库覆盖，仅作历史参考，不会再维护，确认无用后可手动删除以免混淆。
 - 同步记录（2026-12-11 整理时实测）：
   - GitHub：已推送成功，`master` 已包含本次整理提交（当前哈希见 `git log -1`）。
   - Gitee：**未推送成功**——本机没有 Gitee 的写权限凭证（`git push` 报 `could not read Username for 'https://gitee.com'`）。Gitee 当前落后 4 个提交（`29e5134`、`b4aa1e1`、`72139af` 和整理提交），需要你在本地执行一次：
