@@ -15,6 +15,12 @@
   const candidatePanel = document.getElementById("candidatePanel");
   const confidenceCard = document.getElementById("confidenceCard");
   const clearChatBtn = document.getElementById("clearChatBtn");
+  const topicPopup = document.getElementById("topicPopup");
+  const topicPopupList = document.getElementById("topicPopupList");
+  const topicPopupTitle = document.getElementById("topicPopupTitle");
+  const topicPopupDesc = document.getElementById("topicPopupDesc");
+  const topicPopupIcon = document.getElementById("topicPopupIcon");
+  let popupReturnFocus = null;
   const newChatBtn = document.getElementById("newChatBtn");
   const toastEl = document.getElementById("toast");
   const aiBtn = document.getElementById("aiBtn");
@@ -599,6 +605,39 @@
     showToast("已填入提问框，点击发送即可提问");
   }
 
+  function openTopicPopup(key) {
+    const topic = getTopic(key);
+    if (!topic || !topicPopup) return;
+    setTopic(key);
+    if (topicPopupTitle) topicPopupTitle.textContent = topic.title || "知识主题";
+    if (topicPopupDesc) topicPopupDesc.textContent = topic.desc || "";
+    if (topicPopupIcon) topicPopupIcon.textContent = topic.icon || "📚";
+    if (topicPopupList) {
+      topicPopupList.innerHTML = (topic.questions || []).map((question, index) => `
+        <button class="topic-popup-item" type="button" data-question="${escapeHtml(question)}">
+          <span class="popup-index">${String(index + 1).padStart(2, "0")}</span>
+          <span class="popup-question">${escapeHtml(question)}</span>
+          <span class="popup-arrow">→</span>
+        </button>
+      `).join("");
+    }
+    popupReturnFocus = document.activeElement;
+    topicPopup.hidden = false;
+    document.body.classList.add("popup-open");
+    const first = topicPopup.querySelector(".topic-popup-item");
+    if (first) first.focus();
+  }
+
+  function closeTopicPopup() {
+    if (!topicPopup || topicPopup.hidden) return;
+    topicPopup.hidden = true;
+    document.body.classList.remove("popup-open");
+    if (popupReturnFocus && typeof popupReturnFocus.focus === "function") {
+      popupReturnFocus.focus();
+    }
+    popupReturnFocus = null;
+  }
+
   function renderCandidates(items) {
     if (!items || !items.length) {
       return '<div class="candidate-empty"><strong>暂无候选</strong>没有找到可展示的候选问题</div>';
@@ -1065,7 +1104,7 @@
 
   topicTabs.addEventListener("click", (event) => {
     const tab = event.target.closest(".topic-item");
-    if (tab) setTopic(tab.dataset.topic, { notify: true });
+    if (tab) openTopicPopup(tab.dataset.topic);
   });
 
   suggestionGrid.addEventListener("click", (event) => {
@@ -1076,6 +1115,30 @@
   quickMini.addEventListener("click", (event) => {
     const item = event.target.closest("[data-question]");
     if (item) selectQuestion(item.dataset.question);
+  });
+
+  if (topicPopup) {
+    topicPopup.addEventListener("click", (event) => {
+      if (event.target.closest("[data-popup-dismiss]")) {
+        closeTopicPopup();
+        return;
+      }
+      const questionBtn = event.target.closest(".topic-popup-item");
+      if (!questionBtn) return;
+      const question = questionBtn.dataset.question;
+      closeTopicPopup();
+      if (input) {
+        input.value = question;
+        autoResize();
+      }
+      ask(question);
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && topicPopup && !topicPopup.hidden) {
+      closeTopicPopup();
+    }
   });
 
   candidatePanel.addEventListener("click", (event) => {

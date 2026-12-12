@@ -1141,6 +1141,20 @@ def render_page() -> str:
         </div>
 
         <div id="toast" class="toast" role="status"></div>
+        <div id="topicPopup" class="topic-popup" hidden>
+          <div class="topic-popup-mask" data-popup-dismiss></div>
+          <section class="topic-popup-panel" role="dialog" aria-modal="true" aria-labelledby="topicPopupTitle">
+            <header class="topic-popup-head">
+              <div class="topic-popup-title">
+                <span id="topicPopupIcon" class="topic-popup-icon">📚</span>
+                <div><strong id="topicPopupTitle">知识主题</strong><small id="topicPopupDesc"></small></div>
+              </div>
+              <button class="popup-close" type="button" data-popup-dismiss aria-label="关闭快捷问题">✕</button>
+            </header>
+            <div id="topicPopupList" class="topic-popup-list"></div>
+            <footer class="topic-popup-foot">点击任意问题立即提问 · Esc 关闭</footer>
+          </section>
+        </div>
         <script>window.FAQ_TOPICS = {topic_json};</script>
         <script>{page_js}</script>
       </body>

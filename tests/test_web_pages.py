@@ -35,6 +35,21 @@ class KnowledgeBasePayloadTest(unittest.TestCase):
             self.assertTrue(topic["title"])
 
 
+class TopicPopupTest(unittest.TestCase):
+    def test_topic_popup_markup_present(self):
+        html = web_demo.render_page()
+        self.assertIn('id="topicPopup"', html)
+        self.assertIn('id="topicPopupList"', html)
+        self.assertIn('class="topic-popup-mask"', html)
+
+    def test_script_opens_popup_and_asks_question(self):
+        source = (Path(web_demo.__file__).parent / "web_static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function openTopicPopup", source)
+        self.assertIn("function closeTopicPopup", source)
+        self.assertIn("ask(question);", source)
+        self.assertIn("[data-popup-dismiss]", source)
+
+
 class DashboardCurvesTest(unittest.TestCase):
     def test_dashboard_includes_model_curves(self):
         dashboard = web_demo._load_dashboard()
