@@ -1,6 +1,8 @@
 """本地模型与数据划分的单元测试（未安装 scikit-learn 时自动跳过）。"""
 import unittest
 
+import web_demo
+
 from src.data_utils import expand_questions, load_faq
 
 try:
@@ -36,7 +38,7 @@ class SplitTests(unittest.TestCase):
 
     def test_test_split_covers_every_faq(self):
         _, _, test_part = train.split_samples(self.samples, seed=42)
-        self.assertEqual(len({s["faq"] for s in test_part}), 155)
+        self.assertEqual(len({s["faq"] for s in test_part}), web_demo.FAQ_COUNT)
 
     def test_seed_changes_assignment(self):
         a = train.split_samples(self.samples, seed=42)

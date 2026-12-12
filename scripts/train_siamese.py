@@ -1,7 +1,7 @@
 """训练孪生网络句向量（字符级 BiLSTM + Attention，InfoNCE，纯 CPU）。
 
 数据扩充策略：
-    - 训练池用 train + val 两个划分（282 条问法），测试集 95 条只用于最终评估；
+    - 训练池用 train + val 两个划分，test 只用于最终评估；
     - 每个锚点取同 FAQ 的 3 条其他问法作正样本；
     - 每个锚点再用同义改写规则生成 2 条正样本（去前缀、疑问词/动词替换）；
     - 训练时锚点做字符随机丢弃增强，批内其他 FAQ 作负样本（默认 batch 128）。
@@ -43,7 +43,7 @@ def main() -> int:
     val_records = load_split("val")
     test_records = load_split("test")
     faq_index = load_faq_index()
-    pool = train_records + val_records  # 训练池用 train+val（282 条），test 只做最终评估
+    pool = train_records + val_records  # 训练池用 train+val，test 只做最终评估
     pairs = build_pairs(pool, seed=7, positives_per_anchor=3, paraphrase_rounds=2)
     print(f"训练池 {len(pool)} 条问法 -> {len(pairs)} 个正样本对（3 正样本 + 2 改写）")
     model, encoder, meta = train_model(
@@ -60,14 +60,14 @@ def main() -> int:
     meta.update(
         {
             "train_pool": len(pool),
-            "reference": "train split (187 questions)",
+            "reference": f"train+val split ({len(pool)} questions)",
             "pairs": len(pairs),
             "positives_per_anchor": 3,
             "paraphrase_rounds": 2,
             "val_top1_in_training_pool": val_metrics["top1"],
             "test_top1": test_metrics["top1"],
             "test_mean_best_sim": test_metrics["mean_best_sim"],
-            "index": "95 standard FAQ questions",
+            "index": f"{len(faq_index)} standard FAQ questions",
         }
     )
     save_model(MODEL_PATH, model, encoder, meta)

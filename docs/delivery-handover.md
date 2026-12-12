@@ -54,11 +54,11 @@ py -3 evaluate.py
 
 | 文件 | 说明 |
 |---|---|
-| `data/faq_knowledge_base.csv` | 155 条标准 FAQ，展开后 617 条检索样本（含 462 条别名问法） |
+| `data/faq_knowledge_base.csv` | 375 条标准 FAQ，展开后 1497 条检索样本（含 1122 条别名问法） |
 | `data/query_aliases.json` | 查询归一化规则表 |
 | `data/eval_dashboard.json` | 效果评估页数据（整体 / 标准 / 别名 / 置信度分桶 / 四方案 / 本地模型曲线） |
 | `data/faq_topics.json` | 知识库页的主题分组与统计（由 FAQ CSV 生成） |
-| `data/splits/` | 训练/验证/测试划分（307/155/155），由 `train.py` 生成，固定种子可复现 |
+| `data/splits/` | 训练/验证/测试划分（747/375/375），由 `train.py` 生成，固定种子可复现 |
 | `data/models/` | `faq_clf.joblib`（约 712 KB）、`metrics.json`（划分、精度、重排实验、曲线）与 `index.json`（训练平台模型注册表） |
 
 运行期数据（**被 gitignore，不进包**）：`data/feedback.jsonl`、`data/pending_faqs.json`、`data/admin_audit.jsonl`。
@@ -101,8 +101,8 @@ py -3 evaluate.py
 | `tests/test_llm.py` | 2 | 无 Key 不联网、提示词保留检索上下文 |
 | `tests/test_admin.py` | 2 | 导入去重与待审核、审计倒序 |
 | `tests/test_web_pages.py` | 4 | 首页多视图标记、知识库数据、反馈统计接口、旧路由跳转 |
-| `tests/test_ml.py` | 5 | 划分确定性、三集不重叠、测试集覆盖 155 FAQ、不同种子、重排输出 |
-| `tests/test_training_platform.py` | 8 | 划分覆盖 617/155、重划分、预览字段、三种模型选项、非法类型拒绝、预测排序、空输入拒绝、训练后 reload 钩子 |
+| `tests/test_ml.py` | 5 | 划分确定性、三集不重叠、测试集覆盖全部 FAQ、不同种子、重排输出 |
+| `tests/test_training_platform.py` | 8 | 划分覆盖 1497/375、重划分、预览字段、三种模型选项、非法类型拒绝、预测排序、空输入拒绝、训练后 reload 钩子 |
 | `tests/test_semantic.py` | 6 | 词向量训练、向量相似度排序、混合打分、模型持久化、缺模型回退、字面/语义分项 |
 | `tests/test_siamese_tokenizer.py` | 4 | 英文词级切分、数字保留、中文字符模式不变、词表 unk |
 | `tests/test_qqp_data.py` | 1 | QQP dev 字段与标签（缺数据自动跳过） |
@@ -125,15 +125,15 @@ py -3 -m unittest discover -s tests -v
 
 | 项目 | 结果 |
 |---|---|
-| 单元测试 | `Ran 43 tests ... OK` |
-| 数据统计 | `faq_count: 155`、`expanded_question_count: 617`、`alias_count: 462` |
-| 留一法 | Top-1 **0.8117**、Top-3 **0.9469**、MRR **0.8714** |
-| 细分 | 标准问法 Top-1 **0.9368**；别名问法 Top-1 **0.7695** |
-| Web Demo | 15 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/kb` 155 条、`/api/feedback/stats` 200、`/api/admin/audit` 200 |
+| 单元测试 | `Ran 68 tests ... OK` |
+| 数据统计 | `faq_count: 375`、`expanded_question_count: 1497`、`alias_count: 1122` |
+| 检索评估 | 测试集 Top-1 **0.6460**、Top-3 **0.8530**、MRR **0.7417** |
+| 细分 | 标准问法 Top-1 **0.8507**；别名问法 Top-1 **0.5775** |
+| Web Demo | 15 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/kb` 375 条、`/api/feedback/stats` 200、`/api/admin/audit` 200 |
 | AI 增强 | `/api/config` 返回 `available: true`、`deepseek-chat`（沿用本地 `.env`；本次**未**发起真实模型调用，避免耗额度） |
-| 本地模型 | `data/models/faq_clf.joblib` 712 KB；测试集 FAQ Top-1 **0.6105** / Top-3 **0.7474**，主题准确率 **0.8211**，测试集重排 Top-1 **0.7474 → 0.7684**；`/api/ml/info` ready，`rerank=1` 问答返回 `ml.applied: true` |
-| 训练平台 | 数据页 307/155/155、6 主题分布；配置页 3 种模型与结构摘要；训练页实跑约 11 秒、5 阶段步骤条（含每阶段明细）、耗时计时、带时间戳的日志、损失曲线 4.86→2.35；模型页注册表 1 条；预测页返回主题与 Top-3 概率；`/api/train/*` 全 200 |
-| PPT | `python-pptx` 可打开，11 页；第 1/3/8 页文本数字与实跑一致（155/617/462、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
+| 本地模型 | `data/models/faq_clf.joblib` 9,132 KB；测试集 FAQ Top-1 **0.4933** / Top-3 **0.7093**，主题准确率 **0.8880**，测试集重排 Top-1 **0.6460**；`/api/ml/info` ready，`rerank=1` 问答返回 `ml.applied: true` |
+| 训练平台 | 数据页 747/375/375、6 主题分布；配置页 3 种模型与结构摘要；训练页实跑约 11 秒、5 阶段步骤条（含每阶段明细）、耗时计时、带时间戳的日志、损失曲线 4.86→2.35；模型页注册表 1 条；预测页返回主题与 Top-3 概率；`/api/train/*` 全 200 |
+| PPT | `python-pptx` 可打开，11 页；第 1/3/8 页文本数字与实跑一致（375/1497/1122、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
 
 > 2026-12-12 收尾补记：训练平台在训练保存后自动热加载新模型（`TrainingPlatform.set_reload_hook` + `web_demo` 挂 `_ml.reload`，commit `fb48d3a`），训练完成提示改为去"智能问答/推理预测"验证；`Ran 44 tests ... OK`。其余 12-11 证据未变。

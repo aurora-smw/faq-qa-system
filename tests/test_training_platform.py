@@ -4,6 +4,7 @@ import unittest
 
 from pathlib import Path
 
+import web_demo
 from src.training_platform import PLATFORM, STAGE_DEFS, _mark_stage, _new_stages
 
 SPLIT_FILES = [Path("data/splits") / f"{name}.jsonl" for name in ("train", "val", "test")]
@@ -20,7 +21,7 @@ except Exception:  # noqa: BLE001
 
 class TrainingDatasetTest(unittest.TestCase):
     def setUp(self):
-        # 测试会改写划分文件与 metrics.json，结束后按字节恢复原内容（train.py 的 307/155/155）
+        # 测试会改写划分文件与 metrics.json，结束后按字节恢复原内容（train.py 的划分统计）
         snapshot = {path: path.read_bytes() for path in SNAPSHOT_FILES if path.exists()}
         self.addCleanup(self._restore_splits, snapshot)
 
@@ -32,9 +33,9 @@ class TrainingDatasetTest(unittest.TestCase):
 
     def test_dataset_splits_cover_all_samples(self):
         data = PLATFORM.snapshot()["dataset"]
-        self.assertEqual(data["samples"], 617)
-        self.assertEqual(data["faq"], 155)
-        self.assertEqual(sum(data["splits"].values()), 617)
+        self.assertEqual(data["samples"], web_demo.SAMPLE_COUNT)
+        self.assertEqual(data["faq"], web_demo.FAQ_COUNT)
+        self.assertEqual(sum(data["splits"].values()), web_demo.SAMPLE_COUNT)
         self.assertGreaterEqual(data["splits"]["train"], 1)
         self.assertGreaterEqual(data["splits"]["val"], 1)
         self.assertGreaterEqual(data["splits"]["test"], 1)
@@ -44,7 +45,7 @@ class TrainingDatasetTest(unittest.TestCase):
         result = PLATFORM.set_split({"train": 0.6, "val": 0.2, "test": 0.2}, 7)
         self.assertTrue(result["ok"])
         data = PLATFORM.snapshot()["dataset"]
-        self.assertEqual(sum(data["splits"].values()), 617)
+        self.assertEqual(sum(data["splits"].values()), web_demo.SAMPLE_COUNT)
         self.assertGreater(data["splits"]["train"], data["splits"]["test"])
         self.assertEqual(data["seed"], 7)
 
