@@ -4,6 +4,7 @@ import io
 import json
 import os
 import threading
+import time
 import uuid
 from datetime import datetime
 from html import escape
@@ -12,6 +13,7 @@ from typing import List
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -62,6 +64,13 @@ FEEDBACK_PATH = Path(os.environ.get("FAQ_FEEDBACK_PATH") or (BASE_DIR / "data" /
 FEEDBACK_LOCK = threading.Lock()
 PENDING_PATH = Path(os.environ.get("FAQ_PENDING_PATH") or (BASE_DIR / "data" / "pending_faqs.json"))
 ADMIN_TOKEN = os.environ.get("FAQ_ADMIN_TOKEN", "")
+APP_VERSION = "2026.12.12"
+START_TS = time.time()
+# 公网/隧道演示默认每分钟 60 次问答；设为 0 关闭限流
+RATE_LIMIT_PER_MIN = max(0, int(os.environ.get("FAQ_RATE_LIMIT", "60") or "0"))
+RATE_WINDOW_S = 60.0
+_RATE_HITS: dict = {}
+_RATE_LOCK = threading.Lock()
 AUDIT_PATH = Path(os.environ.get("FAQ_AUDIT_PATH") or (BASE_DIR / "data" / "admin_audit.jsonl"))
 AUDIT_LOCK = threading.Lock()
 PWA_ICONS = {"icon-192.png", "icon-512.png", "apple-touch-icon.png"}
@@ -291,6 +300,10 @@ TOPIC_GROUPS = [
 ]
 
 app = FastAPI(title="FAQ 智能问答系统")
+# 隧道/公网场景下压缩文本响应；Starlette 会自动跳过 text/event-stream 流式响应
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+if not ADMIN_TOKEN:
+    print("[warn] FAQ_ADMIN_TOKEN 未设置：/admin 与 /api/admin/* 不鉴权，仅限本地演示。")
 
 
 class AskRequest(BaseModel):
@@ -361,6 +374,54 @@ def _check_admin(request: Request) -> bool:
     if not ADMIN_TOKEN:
         return True
     return request.headers.get("x-admin-token", "") == ADMIN_TOKEN
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_limited(request: Request) -> bool:
+    """简单的滑动窗口限流，防止公网被刷、烧掉 DeepSeek 额度。"""
+    if RATE_LIMIT_PER_MIN <= 0:
+        return False
+    now = time.monotonic()
+    ip = _client_ip(request)
+    with _RATE_LOCK:
+        hits = [t for t in _RATE_HITS.get(ip, []) if now - t < RATE_WINDOW_S]
+        if len(hits) >= RATE_LIMIT_PER_MIN:
+            _RATE_HITS[ip] = hits
+            return True
+        hits.append(now)
+        _RATE_HITS[ip] = hits
+        if len(_RATE_HITS) > 4096:
+            for key in [k for k, v in _RATE_HITS.items() if not v or now - v[-1] >= RATE_WINDOW_S]:
+                _RATE_HITS.pop(key, None)
+    return False
+
+
+def _rate_response() -> JSONResponse:
+    return JSONResponse(
+        {"ok": False, "message": "请求过于频繁，请稍后再试。"},
+        status_code=429,
+        headers={"Retry-After": str(int(RATE_WINDOW_S))},
+    )
+
+
+def _health_payload() -> dict:
+    return {
+        "status": "ok",
+        "version": APP_VERSION,
+        "uptime_s": round(time.time() - START_TS, 1),
+        "faq_count": FAQ_COUNT,
+        "sample_count": SAMPLE_COUNT,
+        "admin_auth": bool(ADMIN_TOKEN),
+        "rate_limit_per_min": RATE_LIMIT_PER_MIN,
+        "ai_ready": bool(get_ai_config().get("available")),
+        "ml_ready": bool(_ml.ready),
+    }
 
 
 def _reload_index() -> None:
@@ -1103,18 +1164,27 @@ def ask(question: str = "") -> HTMLResponse:
     )
 
 
+@app.get("/api/health")
+def api_health() -> JSONResponse:
+    return JSONResponse(_health_payload())
+
+
 @app.get("/api/config")
 def api_config() -> JSONResponse:
     return JSONResponse(get_ai_config())
 
 
 @app.get("/api/ask")
-def api_ask(question: str = "", ai: int = 0, rerank: int = 0) -> JSONResponse:
+def api_ask(http_request: Request, question: str = "", ai: int = 0, rerank: int = 0) -> JSONResponse:
+    if _rate_limited(http_request):
+        return _rate_response()
     return JSONResponse(handle_ask(question, ai, [], rerank))
 
 
 @app.post("/api/ask")
-def api_ask_post(request: AskRequest) -> JSONResponse:
+def api_ask_post(request: AskRequest, http_request: Request) -> JSONResponse:
+    if _rate_limited(http_request):
+        return _rate_response()
     return JSONResponse(handle_ask(request.question, request.ai, request.history, request.rerank))
 
 
@@ -1230,6 +1300,9 @@ def _sse_event(payload: dict) -> str:
 
 @app.post("/api/ask/stream")
 async def api_ask_stream(request: AskRequest, http_request: Request):
+    if _rate_limited(http_request):
+        return _rate_response()
+
     async def event_stream():
         yield _sse_event({"type": "status", "message": "正在检索本地 FAQ…"})
         payload = await asyncio.to_thread(

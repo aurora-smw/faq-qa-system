@@ -1,5 +1,7 @@
 # FAQ问答系统项目
 
+[![CI](https://github.com/aurora-smw/faq-qa-system/actions/workflows/ci.yml/badge.svg)](https://github.com/aurora-smw/faq-qa-system/actions/workflows/ci.yml)
+
 本项目用于实现自然语言处理方向的大作业：基于FAQ知识库的智能问答系统。
 
 ## 1. 项目简介
@@ -116,7 +118,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排，共 44 项（Web 页面 5 项、本地模型 5 项、训练平台 8 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 37 项照常通过。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排，共 51 项（Web 页面与接口 12 项、本地模型 5 项、训练平台 8 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 44 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
 
 ### Web Demo
 
@@ -131,6 +133,20 @@ http://127.0.0.1:7860/
 ```
 
 安装为桌面/手机应用：用 Chrome 或 Edge 打开页面，地址栏“安装”即可；页面会通过 `/manifest.webmanifest` 与 `/sw.js` 注册 PWA。Service Worker 只缓存页面壳和图标，不缓存 `/api/` 问答接口。
+
+### 公网演示（可选）
+
+隧道或公网部署前，务必设置管理令牌并保留限流：
+
+```bash
+# Git Bash
+FAQ_ADMIN_TOKEN='换成你自己的随机口令' FAQ_RATE_LIMIT=60 py -3 web_demo.py
+```
+
+- `FAQ_ADMIN_TOKEN`：设置后 `/admin` 的写操作与 `/api/admin/*` 必须携带 `X-Admin-Token`，否则 403；不设置时仅适合本机演示（启动日志会打印警告）。
+- `FAQ_RATE_LIMIT`：每个 IP 每分钟允许的问答次数，默认 60，设为 `0` 关闭。超限返回 429 + `Retry-After`。
+- `GET /api/health`：返回 `status`、`version`、`uptime_s`、`faq_count`、`admin_auth`、`rate_limit_per_min`、`ai_ready`、`ml_ready`，可用于隧道探活。
+- 文本响应（含 163 KB 的首页）启用 GZip，SSE 流式响应 `text/event-stream` 不压缩，保证逐字输出。
 
 Docker 方式（需要本机已安装 Docker Desktop）：
 
@@ -414,4 +430,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果评估页、多视图玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，44 项单元测试通过（训练平台训练完成后自动热加载新模型；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，51 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
