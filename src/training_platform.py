@@ -136,6 +136,7 @@ class TrainingPlatform:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._reload_hook = None
         self._state = {
             "status": "idle",
             "running": False,
@@ -412,6 +413,7 @@ class TrainingPlatform:
             self._progress(3 + len(candidates) + 2, 3 + len(candidates) + 3, "写入模型文件")
             self._log(f"模型已保存：faq_clf.joblib（{size / 1024:.1f} KB）")
             _write_json(INDEX_PATH, index)
+            self._reload_active_model()
             self._finish(
                 "done",
                 "训练完成",
@@ -533,7 +535,17 @@ class TrainingPlatform:
         target.write_bytes(onnx_model.SerializeToString())
         return {"ok": True, "file": target.name, "size_kb": round(target.stat().st_size / 1024, 1)}
 
+    def set_reload_hook(self, hook) -> None:
+        """注册进程内模型回载钩子，避免 import web_demo 时拿到 __main__ 的另一份实例。"""
+        self._reload_hook = hook
+
     def _reload_active_model(self) -> None:
+        if callable(self._reload_hook):
+            try:
+                self._reload_hook()
+                return
+            except Exception:
+                pass
         try:
             import web_demo  # noqa: F401  (仅用于刷新全局重排器)
 
