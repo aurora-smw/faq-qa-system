@@ -1397,7 +1397,7 @@
     if (!box) return;
     const lines = [
       "TfidfVectorizer(analyzer='char', ngram_range=(1, 3), sublinear_tf=True, min_df=1, norm='l2')",
-      "  → 字符级 TF-IDF 向量（由 95 条 FAQ 的问法样本拟合，维度约 1979）",
+      "  → 字符级 TF-IDF 向量（由 375 条 FAQ 的问法样本拟合，维度 6209）",
     ];
     if (kind.key === "tfidf_lr") {
       lines.push("LogisticRegression(C=" + trainParam + ", max_iter=1000, solver='lbfgs', multi_class='multinomial')");

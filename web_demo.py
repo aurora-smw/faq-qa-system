@@ -955,7 +955,7 @@ def render_page() -> str:
               <div>
                 <span class="eyebrow">Dataset</span>
                 <h1>数据管理</h1>
-                <p>把 95 条标准 FAQ 展开成问法样本，按 70 / 15 / 15 划分训练、验证、测试集，固定种子可复现。</p>
+                <p>把 375 条标准 FAQ 展开成问法样本，按 70 / 15 / 15 划分训练、验证、测试集，固定种子可复现。</p>
               </div>
               <span id="dataSplitMeta" class="page-chip">固定种子 42</span>
             </header>
