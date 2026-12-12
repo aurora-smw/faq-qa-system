@@ -15,7 +15,7 @@ class HealthTest(unittest.TestCase):
     def test_health_payload_reports_ok(self):
         payload = web_demo._health_payload()
         self.assertEqual(payload["status"], "ok")
-        self.assertEqual(payload["faq_count"], 95)
+        self.assertEqual(payload["faq_count"], 155)
         self.assertEqual(payload["version"], web_demo.APP_VERSION)
         self.assertGreaterEqual(payload["uptime_s"], 0)
         self.assertIn("admin_auth", payload)

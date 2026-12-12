@@ -13,9 +13,9 @@ class KnowledgeBasePayloadTest(unittest.TestCase):
         payload = web_demo.kb_payload()
         items = payload["items"]
         self.assertEqual(len(items), web_demo.FAQ_COUNT)
-        self.assertEqual(len(items), 95)
-        self.assertEqual({item["id"] for item in items}, set(range(1, 96)))
-        self.assertEqual(payload["counts"]["faq"], 95)
+        self.assertEqual(len(items), 155)
+        self.assertEqual({item["id"] for item in items}, set(range(1, 156)))
+        self.assertEqual(payload["counts"]["faq"], 155)
         self.assertEqual(payload["counts"]["samples"], web_demo.SAMPLE_COUNT)
         self.assertEqual(payload["counts"]["aliases"], web_demo.ALIAS_COUNT)
         for item in items:
@@ -30,7 +30,7 @@ class KnowledgeBasePayloadTest(unittest.TestCase):
         for item in payload["items"]:
             self.assertIn(item["topic"], TOPIC_KEYS)
         total = sum(topic["count"] for topic in payload["topics"])
-        self.assertEqual(total, 95)
+        self.assertEqual(total, 155)
         for topic in payload["topics"]:
             self.assertGreater(topic["count"], 0)
             self.assertTrue(topic["title"])

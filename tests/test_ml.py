@@ -36,7 +36,7 @@ class SplitTests(unittest.TestCase):
 
     def test_test_split_covers_every_faq(self):
         _, _, test_part = train.split_samples(self.samples, seed=42)
-        self.assertEqual(len({s["faq"] for s in test_part}), 95)
+        self.assertEqual(len({s["faq"] for s in test_part}), 155)
 
     def test_seed_changes_assignment(self):
         a = train.split_samples(self.samples, seed=42)

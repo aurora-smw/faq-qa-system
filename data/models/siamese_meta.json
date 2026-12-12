@@ -3,258 +3,259 @@
   "best_epoch": 0,
   "best_val_top1": 0.0,
   "batch_size": 128,
+  "mode": "char",
   "emb_dim": 128,
   "hidden_dim": 128,
-  "pairs": 1410,
-  "vocab_size": 340,
+  "pairs": 2310,
+  "vocab_size": 441,
   "history": [
     {
       "epoch": 1,
-      "loss": 1.7862
+      "loss": 1.8178
     },
     {
       "epoch": 2,
-      "loss": 0.7554
+      "loss": 0.8335
     },
     {
       "epoch": 3,
-      "loss": 0.4782
+      "loss": 0.634
     },
     {
       "epoch": 4,
-      "loss": 0.3713
+      "loss": 0.4643
     },
     {
       "epoch": 5,
-      "loss": 0.3265
+      "loss": 0.4111
     },
     {
       "epoch": 6,
-      "loss": 0.2706
+      "loss": 0.3506
     },
     {
       "epoch": 7,
-      "loss": 0.2282
+      "loss": 0.3307
     },
     {
       "epoch": 8,
-      "loss": 0.2278
+      "loss": 0.3119
     },
     {
       "epoch": 9,
-      "loss": 0.1915
+      "loss": 0.2904
     },
     {
       "epoch": 10,
-      "loss": 0.182
+      "loss": 0.2671
     },
     {
       "epoch": 11,
-      "loss": 0.1831
+      "loss": 0.2756
     },
     {
       "epoch": 12,
-      "loss": 0.1599
+      "loss": 0.3111
     },
     {
       "epoch": 13,
-      "loss": 0.1759
+      "loss": 0.2517
     },
     {
       "epoch": 14,
-      "loss": 0.1728
+      "loss": 0.2668
     },
     {
       "epoch": 15,
-      "loss": 0.1558
+      "loss": 0.2184
     },
     {
       "epoch": 16,
-      "loss": 0.1595
+      "loss": 0.2055
     },
     {
       "epoch": 17,
-      "loss": 0.1607
+      "loss": 0.2178
     },
     {
       "epoch": 18,
-      "loss": 0.1447
+      "loss": 0.2059
     },
     {
       "epoch": 19,
-      "loss": 0.1466
+      "loss": 0.2157
     },
     {
       "epoch": 20,
-      "loss": 0.1446
+      "loss": 0.2074
     },
     {
       "epoch": 21,
-      "loss": 0.1285
+      "loss": 0.2229
     },
     {
       "epoch": 22,
-      "loss": 0.1376
+      "loss": 0.1987
     },
     {
       "epoch": 23,
-      "loss": 0.1328
+      "loss": 0.2157
     },
     {
       "epoch": 24,
-      "loss": 0.1555
+      "loss": 0.2127
     },
     {
       "epoch": 25,
-      "loss": 0.1343
+      "loss": 0.2063
     },
     {
       "epoch": 26,
-      "loss": 0.1283
+      "loss": 0.2336
     },
     {
       "epoch": 27,
-      "loss": 0.1341
+      "loss": 0.2224
     },
     {
       "epoch": 28,
-      "loss": 0.1466
+      "loss": 0.1999
     },
     {
       "epoch": 29,
-      "loss": 0.1381
+      "loss": 0.2219
     },
     {
       "epoch": 30,
-      "loss": 0.1559
+      "loss": 0.2355
     },
     {
       "epoch": 31,
-      "loss": 0.1336
+      "loss": 0.2145
     },
     {
       "epoch": 32,
-      "loss": 0.1308
+      "loss": 0.2136
     },
     {
       "epoch": 33,
-      "loss": 0.1275
+      "loss": 0.2094
     },
     {
       "epoch": 34,
-      "loss": 0.1721
+      "loss": 0.2043
     },
     {
       "epoch": 35,
-      "loss": 0.2288
+      "loss": 0.1929
     },
     {
       "epoch": 36,
-      "loss": 0.1944
+      "loss": 0.1904
     },
     {
       "epoch": 37,
-      "loss": 0.1436
+      "loss": 0.2218
     },
     {
       "epoch": 38,
-      "loss": 0.1382
+      "loss": 0.2108
     },
     {
       "epoch": 39,
-      "loss": 0.1238
+      "loss": 0.2119
     },
     {
       "epoch": 40,
-      "loss": 0.1333
+      "loss": 0.2174
     },
     {
       "epoch": 41,
-      "loss": 0.1412
+      "loss": 0.1961
     },
     {
       "epoch": 42,
-      "loss": 0.1511
+      "loss": 0.1981
     },
     {
       "epoch": 43,
-      "loss": 0.1332
+      "loss": 0.1955
     },
     {
       "epoch": 44,
-      "loss": 0.1188
+      "loss": 0.2042
     },
     {
       "epoch": 45,
-      "loss": 0.1379
+      "loss": 0.1799
     },
     {
       "epoch": 46,
-      "loss": 0.1369
+      "loss": 0.1681
     },
     {
       "epoch": 47,
-      "loss": 0.1223
+      "loss": 0.1786
     },
     {
       "epoch": 48,
-      "loss": 0.1289
+      "loss": 0.1874
     },
     {
       "epoch": 49,
-      "loss": 0.1435
+      "loss": 0.1857
     },
     {
       "epoch": 50,
-      "loss": 0.1425
+      "loss": 0.1804
     },
     {
       "epoch": 51,
-      "loss": 0.1388
+      "loss": 0.201
     },
     {
       "epoch": 52,
-      "loss": 0.127
+      "loss": 0.1697
     },
     {
       "epoch": 53,
-      "loss": 0.1236
+      "loss": 0.1822
     },
     {
       "epoch": 54,
-      "loss": 0.1141
+      "loss": 0.1856
     },
     {
       "epoch": 55,
-      "loss": 0.1172
+      "loss": 0.1801
     },
     {
       "epoch": 56,
-      "loss": 0.1368
+      "loss": 0.1721
     },
     {
       "epoch": 57,
-      "loss": 0.1305
+      "loss": 0.1703
     },
     {
       "epoch": 58,
-      "loss": 0.1316
+      "loss": 0.1749
     },
     {
       "epoch": 59,
-      "loss": 0.122
+      "loss": 0.1649
     },
     {
       "epoch": 60,
-      "loss": 0.1255
+      "loss": 0.1466
     }
   ],
-  "train_pool": 282,
+  "train_pool": 462,
   "reference": "train split (187 questions)",
   "positives_per_anchor": 3,
   "paraphrase_rounds": 2,
   "val_top1_in_training_pool": 1.0,
-  "test_top1": 0.8,
-  "test_mean_best_sim": 0.7903,
+  "test_top1": 0.7677,
+  "test_mean_best_sim": 0.7956,
   "index": "95 standard FAQ questions"
 }
