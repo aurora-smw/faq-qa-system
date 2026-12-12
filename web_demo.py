@@ -996,7 +996,7 @@ def render_page() -> str:
               <div>
                 <span class="eyebrow">Training</span>
                 <h1>训练管理</h1>
-                <p>训练在后台线程执行，逐轮更新训练 / 验证损失与准确率；可随时停止，进度与日志实时刷新。</p>
+                <p>训练在后台线程执行，按阶段推进：准备数据 → 向量化 → 参数扫描 → 主题分类器 → 保存热加载；进度、耗时与日志实时刷新，可随时停止。</p>
               </div>
               <span id="trainRunBadge" class="page-chip">未开始</span>
             </header>
@@ -1008,8 +1008,10 @@ def render_page() -> str:
                   <button id="stopTrainBtn" class="btn-danger" type="button">停止训练</button>
                 </div>
                 <p id="trainStage" class="card-note">尚未开始训练</p>
+                <ol id="trainStages" class="train-stages" aria-label="训练阶段"></ol>
                 <div class="progress"><div id="trainProgress" class="progress-bar" style="width:0%"></div></div>
                 <p id="trainProgressText" class="card-note">0 / 0</p>
+                <p id="trainMeta" class="card-note">尚未开始</p>
               </article>
               <article class="card">
                 <h2 class="card-title">训练结果</h2>

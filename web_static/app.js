@@ -1411,30 +1411,79 @@
     }
   }
 
+  function statusLabel(state) {
+    if (state.running) return "训练中";
+    if (state.status === "done") return "已完成";
+    if (state.status === "stopped") return "已停止";
+    if (state.status === "error") return "失败";
+    return "未开始";
+  }
+
   function renderTrainPage() {
     if (!trainState) return;
-    const status = trainState.running ? "训练中" : (trainState.status === "done" ? "已完成" : (trainState.status === "stopped" ? "已停止" : "未开始"));
-    if (trainEl("trainRunBadge")) trainEl("trainRunBadge").textContent = status;
+    if (trainEl("trainRunBadge")) trainEl("trainRunBadge").textContent = statusLabel(trainState);
     if (trainEl("trainStage")) trainEl("trainStage").textContent = trainState.stage || "尚未开始训练";
     const progress = Math.round((Number(trainState.progress) || 0) * 100);
     if (trainEl("trainProgress")) trainEl("trainProgress").style.width = Math.max(2, progress) + "%";
     const curve = Array.isArray(trainState.curve) ? trainState.curve : [];
+    const candidates = (trainState.stages || []).find((row) => row.key === "scan");
     if (trainEl("trainProgressText")) {
-      trainEl("trainProgressText").textContent = curve.length ? ("已扫描 " + curve.length + " 组参数 · " + progress + "%") : (progress + "%");
+      const total = (trainState.config && trainState.config.kind === "tfidf_rf") ? 3 : 7;
+      const head = curve.length ? ("已扫描 " + curve.length + " 组参数") : (candidates && candidates.status === "active" ? "参数扫描中" : "进度");
+      trainEl("trainProgressText").textContent = head + " · " + progress + "%";
     }
+    renderTrainStages(trainState.stages || [], trainState);
+    renderTrainMeta(trainState);
     if (trainEl("startTrainBtn")) trainEl("startTrainBtn").disabled = !!trainState.running;
     if (trainEl("stopTrainBtn")) trainEl("stopTrainBtn").disabled = !trainState.running;
     renderLogs(trainState.logs || []);
     renderTrainChart(curve);
-    renderResultPanel(trainState.result);
+    renderResultPanel(trainState.result, trainState);
+  }
+
+  function renderTrainStages(stages, state) {
+    const box = trainEl("trainStages");
+    if (!box) return;
+    const closed = !!(state && !state.running && ["done", "stopped", "error"].indexOf(state.status) >= 0);
+    const labels = { pending: closed ? "未执行" : "等待", active: "进行中", done: "完成", error: "失败", stopped: "已停止" };
+    box.innerHTML = stages.map((row) => (
+      '<li class="train-stage is-' + escapeHtml(row.status || "pending") + '">' +
+        '<span class="ts-dot"></span>' +
+        '<span class="ts-main"><b>' + escapeHtml(row.label || "") + "</b>" +
+        (row.detail ? "<small>" + escapeHtml(row.detail) + "</small>" : "") +
+        "</span>" +
+        '<span class="ts-status">' + escapeHtml(labels[row.status] || "等待") + "</span>" +
+      "</li>"
+    )).join("");
+  }
+
+  function renderTrainMeta(state) {
+    const box = trainEl("trainMeta");
+    if (!box) return;
+    const parts = [];
+    if (state.running) {
+      parts.push("已用 " + Number(state.seconds || 0).toFixed(1) + " s");
+      parts.push("训练线程运行中");
+    } else if (state.status === "done" || state.status === "stopped" || state.status === "error") {
+      parts.push("总耗时 " + Number(state.seconds || 0).toFixed(1) + " s");
+      if (state.finished_at) parts.push(state.finished_at);
+    } else {
+      parts.push("尚未开始");
+    }
+    box.textContent = parts.join(" · ");
   }
 
   function renderLogs(logs) {
     const box = trainEl("trainLogs");
     if (!box) return;
     box.innerHTML = logs.map((row) => (
-      '<li class="' + (row.kind === "error" ? "is-error" : row.kind === "done" ? "is-done" : "") + '">' + escapeHtml(row.text) + "</li>"
+      '<li class="' + (row.kind === "error" ? "is-error" : row.kind === "done" ? "is-done" : "") + '">' +
+        '<time>' + escapeHtml((row.time || "").slice(11)) + "</time>" +
+        (row.elapsed !== undefined ? "<em>+" + Number(row.elapsed).toFixed(1) + "s</em>" : "") +
+        "<span>" + escapeHtml(row.text) + "</span>" +
+      "</li>"
     )).join("");
+    box.scrollTop = box.scrollHeight;
   }
 
   function renderTrainChart(curve) {
@@ -1459,11 +1508,19 @@
     box.innerHTML = '<div class="metrics-legend"><span><i style="background:#6d5bd0"></i>训练损失</span><span><i style="background:#e0793c"></i>验证损失</span></div>' + svg;
   }
 
-  function renderResultPanel(result) {
+  function renderResultPanel(result, state) {
     const box = trainEl("trainResult");
     if (!box) return;
-    if (!result) {
-      box.innerHTML = '<p class="card-note">训练完成后展示验证集与测试集指标、主题准确率与模型大小。</p>';
+    if (state && state.running) {
+      box.innerHTML = '<p class="card-note">训练进行中，完成后自动展示验证集指标、主题准确率与模型大小…</p>';
+      return;
+    }
+    if (!result || !Object.keys(result).length) {
+      box.innerHTML = '<div class="result-grid">' +
+        ["验证集 Top-1", "验证集损失", "主题准确率", "模型大小"].map((label) => (
+          '<div class="result-item"><small>' + label + "</small><strong>—</strong></div>"
+        )).join("") +
+        '</div><p class="card-note">尚未训练，点击「开始训练」后展示结果。</p>';
       return;
     }
     const rows = [
@@ -1499,7 +1556,7 @@
       } finally {
         trainLoading = false;
       }
-    }, 1300);
+    }, 600);
   }
 
   function stopTrainPolling() {
