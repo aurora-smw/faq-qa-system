@@ -23,6 +23,7 @@ from src.llm import generate_answer as generate_ai_answer, get_ai_config
 from src.ml import ModelReranker
 from src.training_platform import PLATFORM
 from src.retriever import FAQRetriever
+from src.semantic import hybrid_weight, load_semantic_index
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "faq_knowledge_base.csv"
@@ -51,8 +52,17 @@ _df = load_faq(DATA_PATH)
 _items = expand_questions(_df)
 _retriever = FAQRetriever()
 _retriever.build_index(_items)
+_semantic = None
+if not os.environ.get("FAQ_SEMANTIC_DISABLE"):
+    _semantic = load_semantic_index(_items)
+    if _semantic is not None:
+        _retriever.attach_semantic(_semantic, hybrid_weight())
 _ml = ModelReranker()
 PLATFORM.set_reload_hook(_ml.reload)
+SEMANTIC_LABEL = {
+    "sbert": "BGE 句向量 + 字面",
+    "siamese": "孪生网络 + 字面",
+}.get(getattr(_semantic, "name", ""), "字符 TF-IDF")
 
 FAQ_COUNT = len(_df)
 SAMPLE_COUNT = len(_items)
@@ -421,15 +431,24 @@ def _health_payload() -> dict:
         "rate_limit_per_min": RATE_LIMIT_PER_MIN,
         "ai_ready": bool(get_ai_config().get("available")),
         "ml_ready": bool(_ml.ready),
+        "semantic": {
+            "enabled": _semantic is not None,
+            "kind": getattr(_semantic, "name", None),
+            "weight": round(_retriever.semantic_weight, 2) if _semantic is not None else 0,
+        },
     }
 
 
 def _reload_index() -> None:
-    global _df, _items, _retriever, FAQ_COUNT, SAMPLE_COUNT, ALIAS_COUNT
+    global _df, _items, _retriever, _semantic, FAQ_COUNT, SAMPLE_COUNT, ALIAS_COUNT
     _df = load_faq(DATA_PATH)
     _items = expand_questions(_df)
     _retriever = FAQRetriever()
     _retriever.build_index(_items)
+    if _semantic is not None:
+        _semantic = load_semantic_index(_items)
+        if _semantic is not None:
+            _retriever.attach_semantic(_semantic, hybrid_weight())
     FAQ_COUNT = len(_df)
     SAMPLE_COUNT = len(_items)
     ALIAS_COUNT = sum(1 for item in _items if item.get("source") == "alias")
@@ -547,12 +566,19 @@ def ask_payload(question: str) -> dict:
         "score_text": f"{best.score:.4f}",
         "confidence": confidence_label(best.score),
         "level": confidence_class(best.score),
+        "retrieval": best.retrieval,
+        "semantic_weight": round(_retriever.semantic_weight, 2) if _retriever.semantic is not None else 0,
+        "semantic_score": round(best.semantic_score, 4),
+        "tfidf_score": round(best.tfidf_score, 4),
         "message": "" if best.score >= 0.45 else "当前匹配度较低，建议尝试更完整的问题描述。",
         "candidates": [
             {
                 "rank": index,
                 "question": item.matched_question,
                 "score": round(item.score, 4),
+                "semantic_score": round(item.semantic_score, 4),
+                "tfidf_score": round(item.tfidf_score, 4),
+                "retrieval": item.retrieval,
                 "source": "标准问题" if item.source == "standard" else "扩展问法",
                 "level": confidence_class(item.score),
             }
@@ -581,11 +607,17 @@ def _apply_rerank(payload: dict, question: str) -> dict:
     payload["confidence"] = confidence_label(best.score)
     payload["level"] = confidence_class(best.score)
     payload["message"] = "" if valid else "当前匹配度较低，建议尝试更完整的问题描述。"
+    payload["retrieval"] = best.retrieval
+    payload["semantic_score"] = round(best.semantic_score, 4)
+    payload["tfidf_score"] = round(best.tfidf_score, 4)
     payload["candidates"] = [
         {
             "rank": index,
             "question": item.matched_question,
             "score": round(item.score, 4),
+            "semantic_score": round(item.semantic_score, 4),
+            "tfidf_score": round(item.tfidf_score, 4),
+            "retrieval": item.retrieval,
             "source": "标准问题" if item.source == "standard" else "扩展问法",
             "level": confidence_class(item.score),
             "ml_prob": getattr(item, "ml_prob", 0.0),
@@ -770,7 +802,7 @@ def render_page() -> str:
             <div class="side-env">
               <p class="side-env-title"><span class="status-dot"></span>本地环境</p>
               <p class="side-env-row"><span>Python</span><b>3.x</b></p>
-              <p class="side-env-row"><span>检索</span><b>字符 TF-IDF</b></p>
+              <p class="side-env-row"><span>检索</span><b>{SEMANTIC_LABEL}</b></p>
               <p class="side-env-row"><span>模型</span><b>TF-IDF + LR</b></p>
               <p class="side-env-row"><span>知识库</span><b>{FAQ_COUNT} FAQ</b></p>
             </div>
@@ -827,7 +859,7 @@ def render_page() -> str:
               <section id="welcome" class="welcome">
                 <div class="welcome-orb">✦</div>
                 <h2>今天想了解什么？</h2>
-                <p>告诉我你的校园问题，我会从 {FAQ_COUNT} 条标准 FAQ 与 {SAMPLE_COUNT} 条问法样本中检索最匹配的答案，并展示 Top-3 候选依据。</p>
+                <p>告诉我你的校园问题，我会用句向量语义 + 字面双通道，从 {FAQ_COUNT} 条标准 FAQ 与 {SAMPLE_COUNT} 条问法样本中检索最匹配的答案，并展示 Top-3 候选依据。</p>
                 <div id="suggestionGrid" class="suggestion-grid">{suggestions}</div>
                 <div class="welcome-footnote">
                   <span></span>本地运行 · 无需上传数据<span></span>中文问法优化<span></span>可解释检索

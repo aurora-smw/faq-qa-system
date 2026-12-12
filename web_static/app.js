@@ -606,6 +606,9 @@
     return items.map((item, index) => {
       const score = Number(item.score) || 0;
       const width = Math.max(0, Math.min(100, Math.round(score * 100)));
+      const split = item.retrieval === "hybrid"
+        ? `<span class="candidate-split">字面 ${(Number(item.tfidf_score) || 0).toFixed(2)} · 语义 ${(Number(item.semantic_score) || 0).toFixed(2)}</span>`
+        : "";
       return `
         <button class="candidate-card${item.rank === 1 ? " top" : ""}" type="button"
           style="--delay:${index * 55}ms"
@@ -616,6 +619,7 @@
             <span class="candidate-score">${score.toFixed(4)}</span>
           </span>
           <span class="candidate-question">${escapeHtml(item.question)}</span>
+          ${split}
           <span class="candidate-track"><i style="width:${width}%"></i></span>
         </button>
       `;
@@ -778,11 +782,15 @@
     const mlTag = data.ml && data.ml.applied
       ? `<span class="ml-pill" title="本地模型重排 Top-5 · 融合系数 α=${escapeHtml(data.ml.alpha)}${data.ml.top1_changed ? " · 已调整首选" : ""}">◈ 模型重排</span>`
       : "";
+    const semanticTag = data.retrieval === "hybrid"
+      ? `<span class="ml-pill semantic-pill" title="句向量语义相似度与 TF-IDF 字面分数按权重混合排序">◎ 语义混合</span>`
+      : "";
     return `
       <div class="reveal-slot">
         <div class="answer-head">
           <span class="answer-label">匹配结果</span>
           ${mlTag}
+          ${semanticTag}
           <span class="confidence-pill ${escapeHtml(data.level)}">${escapeHtml(data.confidence)}</span>
         </div>
       </div>
@@ -800,6 +808,9 @@
         <div class="score-block">
           <div class="score-line"><span>检索相似度</span><strong>${escapeHtml(data.score_text)}</strong></div>
           <div class="score-track"><div class="score-fill" style="width:${width}%"></div></div>
+          ${data.retrieval === "hybrid"
+            ? `<div class="score-split">字面 ${(Number(data.tfidf_score) || 0).toFixed(2)} · 语义 ${(Number(data.semantic_score) || 0).toFixed(2)} · 混合权重 ${(Number(data.semantic_weight) || 0).toFixed(2)}</div>`
+            : ""}
         </div>
       </div>
       <div class="reveal-slot">

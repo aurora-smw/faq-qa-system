@@ -1,0 +1,148 @@
+{
+  "epochs_run": 21,
+  "best_epoch": 1,
+  "best_val_top1": 0.0,
+  "batch_size": 64,
+  "emb_dim": 128,
+  "hidden_dim": 128,
+  "pairs": 187,
+  "vocab_size": 298,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 2.7894,
+      "val_top1": 0.0,
+      "val_sim": 0.6682
+    },
+    {
+      "epoch": 2,
+      "loss": 1.3914,
+      "val_top1": 0.0,
+      "val_sim": 0.6102
+    },
+    {
+      "epoch": 3,
+      "loss": 0.989,
+      "val_top1": 0.0,
+      "val_sim": 0.6132
+    },
+    {
+      "epoch": 4,
+      "loss": 0.6227,
+      "val_top1": 0.0,
+      "val_sim": 0.6186
+    },
+    {
+      "epoch": 5,
+      "loss": 0.7099,
+      "val_top1": 0.0,
+      "val_sim": 0.6239
+    },
+    {
+      "epoch": 6,
+      "loss": 0.3536,
+      "val_top1": 0.0,
+      "val_sim": 0.6268
+    },
+    {
+      "epoch": 7,
+      "loss": 0.4854,
+      "val_top1": 0.0,
+      "val_sim": 0.626
+    },
+    {
+      "epoch": 8,
+      "loss": 0.3428,
+      "val_top1": 0.0,
+      "val_sim": 0.6244
+    },
+    {
+      "epoch": 9,
+      "loss": 0.2876,
+      "val_top1": 0.0,
+      "val_sim": 0.6205
+    },
+    {
+      "epoch": 10,
+      "loss": 0.3288,
+      "val_top1": 0.0,
+      "val_sim": 0.615
+    },
+    {
+      "epoch": 11,
+      "loss": 0.3386,
+      "val_top1": 0.0,
+      "val_sim": 0.6129
+    },
+    {
+      "epoch": 12,
+      "loss": 0.2566,
+      "val_top1": 0.0,
+      "val_sim": 0.6096
+    },
+    {
+      "epoch": 13,
+      "loss": 0.2716,
+      "val_top1": 0.0,
+      "val_sim": 0.6067
+    },
+    {
+      "epoch": 14,
+      "loss": 0.2283,
+      "val_top1": 0.0,
+      "val_sim": 0.6038
+    },
+    {
+      "epoch": 15,
+      "loss": 0.2531,
+      "val_top1": 0.0,
+      "val_sim": 0.6011
+    },
+    {
+      "epoch": 16,
+      "loss": 0.2153,
+      "val_top1": 0.0,
+      "val_sim": 0.5993
+    },
+    {
+      "epoch": 17,
+      "loss": 0.2265,
+      "val_top1": 0.0,
+      "val_sim": 0.5979
+    },
+    {
+      "epoch": 18,
+      "loss": 0.2014,
+      "val_top1": 0.0,
+      "val_sim": 0.5965
+    },
+    {
+      "epoch": 19,
+      "loss": 0.1984,
+      "val_top1": 0.0,
+      "val_sim": 0.5958
+    },
+    {
+      "epoch": 20,
+      "loss": 0.1612,
+      "val_top1": 0.0,
+      "val_sim": 0.5952
+    },
+    {
+      "epoch": 21,
+      "loss": 0.1881,
+      "val_top1": 0.0,
+      "val_sim": 0.5944
+    }
+  ],
+  "train_seconds": 7.54,
+  "val": {
+    "top1": 0.0,
+    "mean_best_sim": 0.6682
+  },
+  "test": {
+    "top1": 0.0,
+    "mean_best_sim": 0.6696
+  },
+  "model_bytes": 1352060
+}

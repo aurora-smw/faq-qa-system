@@ -48,11 +48,15 @@ faq-qa-system/
 │  ├─ manifest.webmanifest     # PWA 清单
 │  ├─ sw.js                    # Service Worker 应用壳缓存
 │  └─ icons/                   # PWA 192/512/180 图标
+├─ scripts/
+│  ├─ train_siamese.py         # 训练孪生网络句向量（CPU）
+│  ├─ eval_semantic.py         # 对比字面/孪生/预训练句向量的检索效果
+│  └─ download_sbert.py        # 下载 BGE small zh 句向量模型
 ├─ evaluate.py                 # 数据规模与留一法评估脚本
 ├─ tools/
 │  └─ build_eval_dashboard.py  # 生成效果评估页数据
 ├─ requirements.txt            # 依赖列表
-├─ requirements-ml.txt         # 可选：scikit-learn（本地训练与重排）
+├─ requirements-ml.txt         # 可选：scikit-learn + torch + sentence-transformers（本地训练/语义检索）
 ├─ .env.example                # 可选模型配置示例（不含真实 Key）
 ├─ README.md                   # 项目说明
 ├─ tests/
@@ -118,7 +122,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排，共 55 项（Web 页面与接口 12 项、本地模型 5 项、训练平台 12 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 48 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排、语义混合打分，共 61 项（Web 页面与接口 12 项、本地模型 5 项、训练平台 12 项、语义检索 6 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 54 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
 
 ### Web Demo
 
@@ -296,10 +300,33 @@ docker run --rm -p 7860:7860 faq-qa-system
 - 线上用法：Web Demo 顶部“模型重排”按钮（默认关闭，可在“独立展示”里看到 Top-3 候选变化）；`/api/ask` 支持 `rerank` 参数，`/api/ml/info` 返回模型就绪状态与指标。
 
 ```bash
-py -3 -m pip install -r requirements-ml.txt   # 可选：安装 scikit-learn
+py -3 -m pip install -r requirements-ml.txt   # 可选：scikit-learn + torch + transformers
 py -3 train.py                                # 生成划分 + 训练 + 评估
+py -3 scripts/train_siamese.py                # 可选：CPU 训练孪生网络句向量
+py -3 scripts/download_sbert.py               # 可选：下载 BGE small zh 句向量模型
 py -3 train.py --seed 42                      # 指定划分随机种子
 ```
+
+### 语义检索（可选）
+
+字面 TF-IDF 对“同义不同词”不敏感，因此增加两条语义通道，与字面分数加权混合（默认语义权重 0.7）：
+
+- **自训孪生网络**：字符级 BiLSTM + Attention 双塔，InfoNCE 对比损失，CPU 可训练，产物 `data/models/siamese.pt`。
+- **预训练句向量**：BGE-small-zh（sentence-BERT 类中文模型），CPU 推理，产物目录 `data/models/bge-small-zh`。
+
+```bash
+py -3 scripts/train_siamese.py     # 自训孪生网络（约 1 分钟，CPU）
+py -3 scripts/download_sbert.py    # 下载 BGE 模型（约 100 MB，走 hf-mirror）
+py -3 scripts/eval_semantic.py     # 对比三种方案的 Top-1
+```
+
+```bash
+FAQ_SEMANTIC_WEIGHT=0.7            # 语义权重，0 = 纯字面
+FAQ_SEMANTIC_BACKEND=siamese|sbert # 强制使用某条通道
+FAQ_SEMANTIC_DISABLE=1             # 完全关闭语义检索
+```
+
+测试集 Top-1：TF-IDF 0.7474，孪生网络 0.6526，BGE 0.8842，混合（BGE 0.7）0.8421。孪生网络受 187 条训练样本限制，仅作可复现的对照实现；生产默认走 BGE + 字面混合。界面中候选卡会显示“字面 x.xx · 语义 x.xx”，侧栏显示当前检索通道。
 
 ### 效果评估页
 
@@ -430,4 +457,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果评估页、多视图玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，55 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，语义检索（自训孪生网络 + BGE 句向量混合，测试集 Top-1 0.8842），61 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
