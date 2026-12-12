@@ -122,7 +122,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排、语义混合打分，共 70 项（Web 页面与接口 14 项、本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与指定数据集 7 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 59 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排、语义混合打分，共 71 项（Web 页面与接口 15 项、本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与指定数据集 7 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 60 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
 
 ### Web Demo
 
@@ -276,9 +276,9 @@ docker run --rm -p 7860:7860 faq-qa-system
 | 指标 | 全部样本 | 标准问法 | 别名问法 |
 | --- | ---: | ---: | ---: |
 | 样本数 | 1497 | 375 | 1122 |
-| Top-1 准确率 | 81.17% | 93.68% | 76.95% |
-| Top-3 准确率 | 94.69% | 98.95% | 93.26% |
-| MRR | 0.8714 | 0.9632 | 0.8404 |
+| Top-1 准确率 | 64.60% | 85.07% | 57.75% |
+| Top-3 准确率 | 85.30% | 97.60% | 81.19% |
+| MRR | 0.7417 | 0.9098 | 0.6855 |
 
 ### 本地训练模型与数据划分
 
@@ -290,9 +290,9 @@ docker run --rm -p 7860:7860 faq-qa-system
 | 展开样本 | 1497 |
 | 训练集 / 验证集 / 测试集 | 747 / 375 / 375 |
 | 测试集 FAQ 覆盖 | 375 / 375 |
-| FAQ 分类 Top-1 / Top-3（测试集） | 61.05% / 74.74% |
-| 主题分类准确率（测试集） | 82.11% |
-| 测试集重排 Top-1（α=0.6，排除自命中） | 74.74% → 76.84% |
+| FAQ 分类 Top-1 / Top-3（测试集） | 49.33% / 70.93% |
+| 主题分类准确率（测试集） | 88.80% |
+| 测试集重排 Top-1（α=0.5，排除自命中） | 56.00% → 59.47% |
 
 - 特征：字符 1–3 gram TF-IDF，只用训练集拟合，验证/测试集只 transform，避免信息泄漏。
 - 划分：按 FAQ 分层、固定随机种子；每个 FAQ 至少 1 条进训练集，测试集每个 FAQ 1 条且优先取“问法样本”，用来检验对改写问法的泛化。
@@ -376,7 +376,7 @@ python scripts/prepare_insurance_qa.py # 中文保险 QA（Ddream-ai/InsuranceCo
 
 接口：`GET /api/train/state`、`POST /api/train/dataset`、`GET /api/train/options`、`POST /api/train/config`、`POST /api/train/start`、`POST /api/train/stop`、`GET /api/train/models`、`POST /api/train/models/save|load|delete`、`GET /api/train/models/download`、`POST /api/train/onnx`、`POST /api/train/predict`。
 
-【注意】训练页会把训练产物写入 `data/models/`（默认 `faq_clf.joblib`），与 `train.py` 生成的正式重排模型同目录；课堂演示时如果希望保留正式指标，演示后重新执行 `py -3 train.py` 即可恢复（本仓库提交的模型即 `train.py` 产物，710.7 KB，测试集 Top-1 61.05% / Top-3 74.74%）。
+【注意】训练页会把训练产物写入 `data/models/`（默认 `faq_clf.joblib`），与 `train.py` 生成的正式重排模型同目录；课堂演示时如果希望保留正式指标，演示后重新执行 `py -3 train.py` 即可恢复（本仓库提交的模型即 `train.py` 产物，1585.3 KB，测试集 Top-1 49.33% / Top-3 70.93%）。
 
 ### 可选接入大模型（默认关闭）
 
@@ -421,7 +421,7 @@ py -3 web_demo.py
 
 混合检索、Docker/PWA、管理审计和 License 的评估与取舍见 [docs/p2-evaluation.md](docs/p2-evaluation.md)。
 
-- 混合检索对比：字符 + IDF 当前 Top-1 81.17%；双字 IDF 81.43%、BM25 81.17%，提升不足 1 条样本，暂不替换生产检索器。
+- 混合检索对比：字符 + IDF 当前 Top-1 81.17%；双字 IDF 81.43%、BM25 81.17%，提升不足 1 条样本，暂不替换生产检索器（该对照实验基于 95 条 FAQ 旧基准；2026-12-12 扩库到 375 条后当前 Top-1 为 64.60%，四方案未重跑）。
 - Docker：`Dockerfile` + `docker-compose.yml`，容器内监听 `0.0.0.0:7860`，带健康检查。
 - PWA：manifest、Service Worker、192/512/180 图标；可安装为独立窗口。
 - 审计：`data/admin_audit.jsonl` 记录导入/审核/未授权访问，不记录 Token。
@@ -477,4 +477,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、375 条 FAQ 知识库、1497 个检索样本、评估脚本与效果评估页、多视图玻璃拟态 FastAPI Web Demo、6 类主题与 120 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，语义检索（自训孪生网络 + BGE 句向量混合，测试集 Top-1：BGE 0.7520、字面 0.6507、孪生网络 0.6400、混合 0.7307；并接入 QQP / LCQMC 指定数据集对照实验），68 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，语义检索（自训孪生网络 + BGE 句向量混合，测试集 Top-1：BGE 0.7520、字面 0.6507、孪生网络 0.6400、混合 0.7307；并接入 QQP / LCQMC 指定数据集对照实验），71 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。

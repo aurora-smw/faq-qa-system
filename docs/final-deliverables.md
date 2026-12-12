@@ -76,8 +76,8 @@ FAQ-defense-final-submission.pptx
 - FAQ 知识库共 375 条标准 FAQ
 - 展开后共 1497 条检索问题样本
 - 其中包含 1122 条别名问法
-- 留一法评估：Top-1 81.17%，Top-3 94.69%，MRR 0.8714
-- 标准问法 Top-1 93.68%，别名问法 Top-1 76.95%
+- 留一法评估：Top-1 64.60%，Top-3 85.30%，MRR 0.7417
+- 标准问法 Top-1 85.07%，别名问法 Top-1 57.75%
 - 首页访问 HTTP 200
 - API 返回 `OK=True`，候选数为 3，候选按 FAQ 去重
 - `/api/metrics` 返回四种方案、置信度分桶和标准/别名对比
@@ -94,13 +94,13 @@ FAQ-defense-final-submission.pptx
 - PWA：manifest、Service Worker 与 192/512/180 图标已注册，浏览器可安装为独立窗口
 - Docker：提供 `Dockerfile`、`docker-compose.yml`；本机未安装 Docker，未执行镜像构建
 - License：MIT
-- 68 项单元测试全部通过（检索、归一化、多轮/反馈、模型与重排、护栏、后台/审计、Web 页面与接口、数据划分、训练平台、语义检索、孪生分词与指定数据集、公网安全）
+- 71 项单元测试全部通过（检索、归一化、多轮/反馈、模型与重排、护栏、后台/审计、Web 页面与接口、数据划分、训练平台、语义检索、孪生分词与指定数据集、公网安全）
 - PPT 可被 `python-pptx` 打开，共 11 页
 - 本地训练模型：`py -3 train.py` 训练 95 类 FAQ 分类与 6 类主题分类；测试集 FAQ Top-1 49.33% / Top-3 70.93%、主题准确率 88.80%（375 类、1497 样本），测试集重排 Top-1 64.60%；`/api/ml/info` ready，页面“模型重排”按钮可用（默认关闭）
-- 2026-12-11 交付复核：43 项单元测试再次全过（含本地模型 5 项；训练平台 2 项需 sklearn）；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 11 页文本指标与实跑一致
+- 2026-12-11 交付复核（95 条 FAQ 基线）：43 项单元测试再次全过（含本地模型 5 项；训练平台 2 项需 sklearn）；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 11 页文本指标与实跑一致
 - 2026-12-12 收尾：修复训练平台训练完成后仍用旧重排模型的问题（保存模型后自动热加载，`src/training_platform.py` + `web_demo.py`），训练平台用例 7→8 项，总计 44 项单元测试全过（commit fb48d3a）
 - 2026-12-12 公网加固：`/api/health`、GZip、按 IP 限流、后台令牌强制校验与启动告警、GitHub Actions CI；新增 7 项用例，总计 51 项单元测试全过
-- 2026-12-12 语义检索：新增自训孪生网络（BiLSTM+Attention，InfoNCE）与 BGE-small-zh 预训练句向量两条通道，与字面 TF-IDF 加权混合（默认 0.7），候选卡展示字面/语义分项；总计 68 项单元测试全过。评估（375 条 FAQ）：TF-IDF val/test Top-1 0.6613/0.6507，孪生网络（扩数据重训）0.6400，BGE 0.7547/0.7520，混合（BGE 0.7）val/test 0.7280/0.7307；另有 QQP 指定数据集对照实验（dev 同义判定准确率 0.6552、AUC 0.6752、检索 Top-1 0.29）
+- 2026-12-12 语义检索：新增自训孪生网络（BiLSTM+Attention，InfoNCE）与 BGE-small-zh 预训练句向量两条通道，与字面 TF-IDF 加权混合（默认 0.7），候选卡展示字面/语义分项；总计 71 项单元测试全过。评估（375 条 FAQ）：TF-IDF val/test Top-1 0.6613/0.6507，孪生网络（扩数据重训）0.6400，BGE 0.7547/0.7520，混合（BGE 0.7）val/test 0.7280/0.7307；另有 QQP 指定数据集对照实验（dev 同义判定准确率 0.6552、AUC 0.6752、检索 Top-1 0.29）
 
 ## 六、当前运行方式
 
