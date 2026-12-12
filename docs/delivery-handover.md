@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**51 项单元测试全过（含本地模型 5 项、训练平台 8 项中可跑的 2 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**55 项单元测试全过（含本地模型 5 项、训练平台 12 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -90,7 +90,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，51 项，unittest）
+### 2.5 测试（`tests/`，55 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -121,13 +121,15 @@ py -3 -m unittest discover -s tests -v
 | Web Demo | 15 项检查全 PASS：`/` 200、PWA 四件套 200、`/admin` 200、`/api/config`、单轮问答 3 条去重候选、多轮指代、SSE 16 行分片、`/api/metrics` 四方案、`/api/kb` 95 条、`/api/feedback/stats` 200、`/api/admin/audit` 200 |
 | AI 增强 | `/api/config` 返回 `available: true`、`deepseek-chat`（沿用本地 `.env`；本次**未**发起真实模型调用，避免耗额度） |
 | 本地模型 | `data/models/faq_clf.joblib` 712 KB；测试集 FAQ Top-1 **0.6105** / Top-3 **0.7474**，主题准确率 **0.8211**，测试集重排 Top-1 **0.7474 → 0.7684**；`/api/ml/info` ready，`rerank=1` 问答返回 `ml.applied: true` |
-| 训练平台 | 数据页 187/95/95、6 主题分布；配置页 3 种模型与结构摘要；训练页实跑约 11 秒、12 条日志、损失曲线 4.86→2.35；模型页注册表 1 条；预测页返回主题与 Top-3 概率；`/api/train/*` 全 200 |
+| 训练平台 | 数据页 187/95/95、6 主题分布；配置页 3 种模型与结构摘要；训练页实跑约 11 秒、5 阶段步骤条（含每阶段明细）、耗时计时、带时间戳的日志、损失曲线 4.86→2.35；模型页注册表 1 条；预测页返回主题与 Top-3 概率；`/api/train/*` 全 200 |
 | PPT | `python-pptx` 可打开，11 页；第 1/3/8 页文本数字与实跑一致（95/377/282、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
 
 > 2026-12-12 收尾补记：训练平台在训练保存后自动热加载新模型（`TrainingPlatform.set_reload_hook` + `web_demo` 挂 `_ml.reload`，commit `fb48d3a`），训练完成提示改为去"智能问答/推理预测"验证；`Ran 44 tests ... OK`。其余 12-11 证据未变。
 >
-> 2026-12-12 15:50 公网加固补记：新增 `tests/test_public_safety.py` 7 项用例（健康检查、GZip 注册、后台口令、按 IP 限流），总计 51 项全过。`GET /api/health` 返回状态/版本/FAQ 数/鉴权与限流开关；`GZipMiddleware` 压缩文本响应（首页 163 KB → 约 30 KB），SSE 不压缩；`/api/ask`、`/api/ask/stream` 按 IP 滑动窗口限流（`FAQ_RATE_LIMIT`，默认 60/分钟，429 + `Retry-After`）；`FAQ_ADMIN_TOKEN` 未设置时启动日志告警。新增 `.github/workflows/ci.yml`（Python 3.9/3.11 跑测试 + `evaluate.py`）。
+> 2026-12-12 15:50 公网加固补记：新增 `tests/test_public_safety.py` 7 项用例（健康检查、GZip 注册、后台口令、按 IP 限流），总计 51 项全过。
+>
+> 2026-12-12 16:05 训练过程展示补记：训练管理新增 5 阶段步骤条（准备数据 → TF-IDF 向量化 → 参数扫描训练 → 主题分类器 → 保存并热加载），每阶段展示状态与明细（训练/验证条数、特征维度、候选 i/N、最佳参数、模型大小）；新增耗时计时、日志时间戳与相对耗时、结果面板空态占位与停止态“未执行”标注；新增 4 项用例（阶段定义、阶段标记、快照阶段、完成后阶段收尾），`Ran 55 tests ... OK`，commit 见仓库提交记录。`GET /api/health` 返回状态/版本/FAQ 数/鉴权与限流开关；`GZipMiddleware` 压缩文本响应（首页 163 KB → 约 30 KB），SSE 不压缩；`/api/ask`、`/api/ask/stream` 按 IP 滑动窗口限流（`FAQ_RATE_LIMIT`，默认 60/分钟，429 + `Retry-After`）；`FAQ_ADMIN_TOKEN` 未设置时启动日志告警。新增 `.github/workflows/ci.yml`（Python 3.9/3.11 跑测试 + `evaluate.py`）。
 
 ## 4. 常见问题
 

@@ -9,7 +9,7 @@ Top-3 candidate panel, offline evaluation tooling and PWA support.
 - 95 standard FAQs + 282 alias questions (377 retrieval samples)
 - Character-level TF-IDF retrieval with FAQ de-duplication and a low-confidence fallback
 - Dark-sidebar workspace with 10 entries: **Ask / Knowledge Base / Evaluation / Feedback / About** plus five training pages
-- Training platform: dataset split (70/15/15), model config (LR/RF/KNN sweep), live training with loss curve and stop, model registry (save/load/download/delete/ONNX), inference with Top-3 confidence
+- Training platform: dataset split (70/15/15), model config (LR/RF/KNN sweep), live training with a 5-stage stepper (data → TF-IDF → sweep → topic model → save/reload), elapsed timer, timestamped logs, loss curve and stop, model registry (save/load/download/delete/ONNX), inference with Top-3 confidence
 - Explainable Top-3 candidates, SSE streaming answers with stop, multi-turn memory
 - Lightweight guardrails (privacy, prompt injection, out-of-scope requests)
 - Admin page for CSV import, review and audit; optional LLM polish via any OpenAI-compatible API
@@ -40,7 +40,7 @@ data/        FAQ CSV, alias map, evaluation dashboard data, splits/ and models/
 src/         loader, retriever, normalizer, guardrails, LLM client, ml reranker, training_platform
 web_static/  CSS / JS / PWA manifest and icons
 web_demo.py  FastAPI app and page templates
-tests/       unittest suite (51 tests)
+tests/       unittest suite (55 tests)
 train.py     local training: split, classifiers, rerank evaluation
 tools/       evaluation dashboard builder
 docs/        report, defense deck notes, screenshots (including training pages), handover guide

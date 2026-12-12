@@ -1,10 +1,14 @@
+import copy
+import time
 import unittest
 
 from pathlib import Path
 
-from src.training_platform import PLATFORM
+from src.training_platform import PLATFORM, STAGE_DEFS, _mark_stage, _new_stages
 
 SPLIT_FILES = [Path("data/splits") / f"{name}.jsonl" for name in ("train", "val", "test")]
+# set_split 会同时改写 metrics.json，测试结束要一并恢复，避免污染工作区
+SNAPSHOT_FILES = SPLIT_FILES + [Path("data/models/metrics.json")]
 
 try:
     import sklearn  # noqa: F401
@@ -16,8 +20,8 @@ except Exception:  # noqa: BLE001
 
 class TrainingDatasetTest(unittest.TestCase):
     def setUp(self):
-        # 测试会改写划分文件，结束后按字节恢复原内容（train.py 的 187/95/95）
-        snapshot = {path: path.read_bytes() for path in SPLIT_FILES}
+        # 测试会改写划分文件与 metrics.json，结束后按字节恢复原内容（train.py 的 187/95/95）
+        snapshot = {path: path.read_bytes() for path in SNAPSHOT_FILES if path.exists()}
         self.addCleanup(self._restore_splits, snapshot)
 
     @staticmethod
@@ -81,6 +85,47 @@ class TrainingPredictTest(unittest.TestCase):
     def test_predict_empty_question_is_rejected(self):
         result = PLATFORM.predict("")
         self.assertFalse(result["ok"])
+
+
+class TrainingStageTest(unittest.TestCase):
+    def test_new_stages_cover_all_defs_in_order(self):
+        stages = _new_stages()
+        self.assertEqual([row["key"] for row in stages], [key for key, _ in STAGE_DEFS])
+        self.assertTrue(all(row["status"] == "pending" for row in stages))
+
+    def test_mark_stage_updates_matching_row_only(self):
+        stages = _new_stages()
+        _mark_stage(stages, "scan", "active", "候选 2/7")
+        row = {item["key"]: item for item in stages}
+        self.assertEqual(row["scan"]["status"], "active")
+        self.assertEqual(row["scan"]["detail"], "候选 2/7")
+        self.assertEqual(row["prepare"]["status"], "pending")
+        _mark_stage(stages, "scan", "done", "最佳 C=2")
+        self.assertEqual(row["scan"]["status"], "done")
+        self.assertEqual(row["scan"]["detail"], "最佳 C=2")
+
+    def test_snapshot_exposes_stages(self):
+        stages = PLATFORM.snapshot()["stages"]
+        self.assertEqual(len(stages), len(STAGE_DEFS))
+        self.assertEqual(stages[0]["key"], "prepare")
+
+    def test_finish_done_marks_all_stages(self):
+        with PLATFORM._lock:
+            state = copy.deepcopy(PLATFORM._state)
+        try:
+            PLATFORM._started_ts = time.time()
+            with PLATFORM._lock:
+                PLATFORM._state["status"] = "running"
+                PLATFORM._state["running"] = True
+                PLATFORM._state["stages"] = _new_stages()
+            _mark_stage(PLATFORM._state["stages"], "scan", "active")
+            PLATFORM._finish("done", "训练完成")
+            for row in PLATFORM._state["stages"]:
+                self.assertEqual(row["status"], "done")
+            self.assertEqual(PLATFORM._state["progress"], 1.0)
+        finally:
+            with PLATFORM._lock:
+                PLATFORM._state = state
 
 
 class TrainingReloadHookTest(unittest.TestCase):

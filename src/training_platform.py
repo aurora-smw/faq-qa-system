@@ -59,6 +59,29 @@ MODEL_KINDS = {
 DEFAULT_RATIO = {"train": 0.70, "val": 0.15, "test": 0.15}
 DEFAULT_SEED = 42
 
+# 训练过程展示用的固定阶段：前端按顺序渲染成步骤条
+STAGE_DEFS = [
+    ("prepare", "准备数据"),
+    ("vectorize", "TF-IDF 向量化"),
+    ("scan", "参数扫描训练"),
+    ("topic", "主题分类器"),
+    ("save", "保存并热加载"),
+]
+
+
+def _new_stages() -> list[dict]:
+    return [{"key": key, "label": label, "status": "pending", "detail": ""} for key, label in STAGE_DEFS]
+
+
+def _mark_stage(stages: list[dict], key: str, status: str, detail: str = "") -> list[dict]:
+    for row in stages:
+        if row["key"] != key:
+            continue
+        row["status"] = status
+        if detail:
+            row["detail"] = detail
+    return stages
+
 
 def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -149,6 +172,7 @@ class TrainingPlatform:
             "curve": [],
             "config": {"kind": "tfidf_lr", "param": 2.0},
             "result": {},
+            "stages": _new_stages(),
             "error": "",
         }
 
@@ -285,6 +309,7 @@ class TrainingPlatform:
                     "logs": [],
                     "curve": [],
                     "result": {},
+                    "stages": _new_stages(),
                     "error": "",
                     "config": config,
                 }
@@ -299,10 +324,11 @@ class TrainingPlatform:
             self._state["stage"] = "正在停止…"
         return {"ok": True}
 
-    def _log(self, text: str) -> None:
+    def _log(self, text: str, kind: str = "info") -> None:
+        elapsed = round(time.time() - getattr(self, "_started_ts", time.time()), 1)
         with self._lock:
-            self._state["logs"].append({"time": _now(), "text": text})
-            self._state["logs"] = self._state["logs"][-40:]
+            self._state["logs"].append({"time": _now(), "text": text, "kind": kind, "elapsed": elapsed})
+            self._state["logs"] = self._state["logs"][-60:]
 
     def _progress(self, done: int, total: int, stage: str) -> None:
         with self._lock:
@@ -310,33 +336,44 @@ class TrainingPlatform:
             self._state["stage"] = stage
             self._state["seconds"] = round(time.time() - self._started_ts, 1)
 
+    def _stage(self, key: str, status: str, detail: str = "") -> None:
+        with self._lock:
+            _mark_stage(self._state["stages"], key, status, detail)
+
     def _run(self, config: dict) -> None:
         self._started_ts = time.time()
         kind = config["kind"]
         try:
             self._log("读取知识库并展开样本")
+            self._stage("prepare", "active")
             samples = trainer.build_samples()
             train, val, _test = _read_split("train"), _read_split("val"), _read_split("test")
             if not train:
                 train, val, test = trainer.split_samples(samples, DEFAULT_SEED)
                 trainer.write_splits(train, val, test)
+            self._stage("prepare", "done", f"训练集 {len(train)} / 验证集 {len(val)} 条")
             self._progress(1, 12, f"样本就绪：train={len(train)} val={len(val)}")
             self._log(f"训练集 {len(train)} 条 / 验证集 {len(val)} 条")
 
+            self._stage("vectorize", "active")
             vectorizer = TfidfVectorizer(**VECTORIZER_KWARGS)
             x_train = vectorizer.fit_transform([row["text"] for row in train])
             x_val = vectorizer.transform([row["text"] for row in val])
             y_train = [row["faq"] for row in train]
             y_val = [row["faq"] for row in val]
+            self._stage("vectorize", "done", f"特征维度 {x_train.shape[1]}")
             self._progress(2, 12, "向量化完成")
             self._log(f"字符 TF-IDF 特征维度：{x_train.shape[1]}")
 
             candidates = MODEL_KINDS[kind]["candidates"]
+            self._stage("scan", "active", f"共 {len(candidates)} 组参数")
             best = None
             for i, value in enumerate(candidates):
                 if self._stop_event.is_set():
+                    self._stage("scan", "stopped", "训练被手动停止")
                     self._finish("stopped", "训练已停止")
                     return
+                self._stage("scan", "active", f"候选 {i + 1}/{len(candidates)} 训练中（{MODEL_KINDS[kind]['param']}={float(value):g}）")
                 if kind == "tfidf_lr":
                     clf = LogisticRegression(max_iter=5000, C=float(value), n_jobs=-1)
                 elif kind == "tfidf_rf":
@@ -365,6 +402,7 @@ class TrainingPlatform:
                 self._log(
                     f"{MODEL_KINDS[kind]['param']}={value:g} | 训练损失 {train_loss:.4f} | 验证损失 {val_loss:.4f} | 验证准确率 {val_acc:.4f}"
                 )
+                self._stage("scan", "active", f"候选 {i + 1}/{len(candidates)} 完成 · 验证准确率 {val_acc:.4f}")
                 self._progress(3 + i, 3 + len(candidates) + 3, f"候选 {i + 1}/{len(candidates)} 完成")
                 if best is None or val_acc > best["val_acc"]:
                     best = {"value": float(value), "clf": clf, "val_acc": val_acc, "val_loss": val_loss}
@@ -373,11 +411,14 @@ class TrainingPlatform:
                 self._finish("stopped", "训练已停止")
                 return
 
+            self._stage("scan", "done", f"最佳 {MODEL_KINDS[kind]['param']}={best['value']:g} · 验证准确率 {best['val_acc']:.4f}")
+            self._stage("topic", "active")
             topic_c = 8.0
             topic_clf = LogisticRegression(max_iter=5000, C=topic_c, n_jobs=-1)
             topic_clf.fit(x_train, [row["topic"] for row in train])
             topic_acc = float(np.mean(topic_clf.predict(x_val) == np.array([row["topic"] for row in val])))
             self._log(f"主题分类器完成（C={topic_c:g}，验证准确率 {topic_acc:.4f}）")
+            self._stage("topic", "done", f"验证准确率 {topic_acc:.4f}")
             self._progress(3 + len(candidates) + 1, 3 + len(candidates) + 3, "主题分类器完成")
 
             metrics = _read_json(METRICS_PATH) or {}
@@ -397,6 +438,7 @@ class TrainingPlatform:
                 "val_loss": round(best["val_loss"], 4),
                 "feature_dim": int(x_train.shape[1]),
             }
+            self._stage("save", "active", "写入 joblib 与 index.json")
             joblib.dump(package, CURRENT_PATH)
             size = CURRENT_PATH.stat().st_size
             metrics.update(
@@ -414,6 +456,7 @@ class TrainingPlatform:
             self._log(f"模型已保存：faq_clf.joblib（{size / 1024:.1f} KB）")
             _write_json(INDEX_PATH, index)
             self._reload_active_model()
+            self._stage("save", "done", f"faq_clf.joblib · {size / 1024:.1f} KB")
             self._finish(
                 "done",
                 "训练完成",
@@ -427,7 +470,12 @@ class TrainingPlatform:
                 },
             )
         except Exception as exc:  # pragma: no cover - 训练线程内的兜底
-            self._log(f"训练失败：{exc}")
+            self._log(f"训练失败：{exc}", "error")
+            with self._lock:
+                for row in self._state["stages"]:
+                    if row["status"] == "active":
+                        row["status"] = "error"
+                        row["detail"] = str(exc)[:120]
             self._finish("error", f"训练失败：{exc}")
 
     def _finish(self, status: str, stage: str, result: dict | None = None) -> None:
@@ -444,6 +492,15 @@ class TrainingPlatform:
             )
             if result:
                 self._state["result"] = result
+            stages = self._state["stages"]
+            if status == "done":
+                for row in stages:
+                    if row["status"] != "done":
+                        row["status"] = "done"
+            elif status == "stopped":
+                for row in stages:
+                    if row["status"] == "active":
+                        row["status"] = "stopped"
 
     # ---------- 模型库 ----------
     def list_models(self) -> dict:
