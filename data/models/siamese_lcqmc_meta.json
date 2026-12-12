@@ -1,0 +1,43 @@
+{
+  "dataset": "LCQMC (中文问句相似度)",
+  "train_rows": 238766,
+  "dev_rows": 8802,
+  "pairs": 60000,
+  "epochs": 6,
+  "classification": {
+    "pairs": 8802,
+    "best_threshold": 0.904,
+    "accuracy": 0.6838,
+    "auc": 0.7627,
+    "mean_sim_positive": 0.8902,
+    "mean_sim_negative": 0.7296
+  },
+  "retrieval_top1": 0.8912,
+  "retrieval_mean_best_sim": 0.8994,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 0.7186
+    },
+    {
+      "epoch": 2,
+      "loss": 0.4437
+    },
+    {
+      "epoch": 3,
+      "loss": 0.4047
+    },
+    {
+      "epoch": 4,
+      "loss": 0.3918
+    },
+    {
+      "epoch": 5,
+      "loss": 0.3894
+    },
+    {
+      "epoch": 6,
+      "loss": 0.3928
+    }
+  ]
+}

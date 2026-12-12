@@ -2,66 +2,42 @@
   "dataset": "Quora Question Pairs (GLUE qqp)",
   "train_rows": 363846,
   "dev_rows": 40430,
-  "pairs": 20000,
-  "epochs": 12,
+  "pairs": 200000,
+  "epochs": 6,
   "classification": {
     "pairs": 10000,
-    "best_threshold": 0.996,
-    "accuracy": 0.6552,
-    "auc": 0.6752,
-    "mean_sim_positive": 0.9907,
-    "mean_sim_negative": 0.9767
+    "best_threshold": 0.998,
+    "accuracy": 0.6487,
+    "auc": 0.6637,
+    "mean_sim_positive": 0.9905,
+    "mean_sim_negative": 0.9756
   },
-  "retrieval_top1": 0.29,
-  "retrieval_mean_best_sim": 0.9975,
+  "retrieval_top1": 0.1263,
+  "retrieval_mean_best_sim": 0.9989,
   "history": [
     {
       "epoch": 1,
-      "loss": 5.841
+      "loss": 5.619
     },
     {
       "epoch": 2,
-      "loss": 5.6192
+      "loss": 5.553
     },
     {
       "epoch": 3,
-      "loss": 5.5989
+      "loss": 5.5425
     },
     {
       "epoch": 4,
-      "loss": 5.5843
+      "loss": 5.535
     },
     {
       "epoch": 5,
-      "loss": 5.5713
+      "loss": 5.5252
     },
     {
       "epoch": 6,
-      "loss": 5.5629
-    },
-    {
-      "epoch": 7,
-      "loss": 5.5502
-    },
-    {
-      "epoch": 8,
-      "loss": 5.5502
-    },
-    {
-      "epoch": 9,
-      "loss": 5.5464
-    },
-    {
-      "epoch": 10,
-      "loss": 5.5428
-    },
-    {
-      "epoch": 11,
-      "loss": 5.538
-    },
-    {
-      "epoch": 12,
-      "loss": 5.5417
+      "loss": 5.5203
     }
   ]
 }

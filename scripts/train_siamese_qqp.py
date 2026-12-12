@@ -28,6 +28,7 @@ sys.path.insert(0, str(BASE_DIR))
 from src.siamese import encode_texts, evaluate, save_model, train_model  # noqa: E402
 
 DATA_DIR = BASE_DIR / "data" / "external" / "qqp"
+PAIRS_NAME = "siamese_qqp"
 MODEL_DIR = BASE_DIR / "data" / "models"
 
 
@@ -104,18 +105,25 @@ def eval_retrieval(model, encoder, rows: list, limit: int = 800) -> dict:
 
 
 def main() -> int:
+    global DATA_DIR
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-pairs", type=int, default=20000)
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--data-dir", type=str, default=str(DATA_DIR))
+    parser.add_argument("--mode", type=str, default="word", choices=["char", "word"])
+    parser.add_argument("--name", type=str, default="siamese_qqp")
+    parser.add_argument("--dev-split", type=str, default="dev")
+    parser.add_argument("--dataset-name", type=str, default="Quora Question Pairs (GLUE qqp)")
     args = parser.parse_args()
 
+    DATA_DIR = Path(args.data_dir)
     train_rows = load_rows("train")
-    dev_rows = load_rows("dev")
+    dev_rows = load_rows(args.dev_split)
     pairs = build_pairs(train_rows, args.max_pairs, args.seed)
-    print(f"QQP 训练：{len(pairs)} 个样本对（word 模式）")
+    print(f"训练：{len(pairs)} 个样本对（{args.mode} 模式，{DATA_DIR.name}）")
 
     model, encoder, meta = train_model(
         pairs,
@@ -126,12 +134,12 @@ def main() -> int:
         lr=args.lr,
         seed=args.seed,
         temperature=0.07,
-        mode="word",
+        mode=args.mode,
     )
     classification = eval_classification(model, encoder, dev_rows)
     retrieval = eval_retrieval(model, encoder, dev_rows)
     payload = {
-        "dataset": "Quora Question Pairs (GLUE qqp)",
+        "dataset": args.dataset_name,
         "train_rows": len(train_rows),
         "dev_rows": len(dev_rows),
         "pairs": len(pairs),
@@ -141,11 +149,11 @@ def main() -> int:
         "retrieval_mean_best_sim": retrieval["mean_best_sim"],
         "history": meta["history"],
     }
-    save_model(MODEL_DIR / "siamese_qqp.pt", model, encoder, payload)
-    (MODEL_DIR / "siamese_qqp_meta.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (MODEL_DIR / "qqp_eval.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save_model(MODEL_DIR / f"{args.name}.pt", model, encoder, payload)
+    (MODEL_DIR / f"{args.name}_meta.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (MODEL_DIR / f"{args.name}_eval.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: payload[k] for k in ("pairs", "classification", "retrieval_top1")}, ensure_ascii=False))
-    print("saved:", MODEL_DIR / "siamese_qqp.pt")
+    print("saved:", MODEL_DIR / f"{args.name}.pt")
     return 0
 
 

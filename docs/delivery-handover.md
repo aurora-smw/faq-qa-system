@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**66 项单元测试全过（含本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与 QQP 数据 5 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**68 项单元测试全过（含本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与指定数据集 7 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -90,7 +90,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）、torch/transformers/sentence-transformers（语义检索）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，66 项，unittest）
+### 2.5 测试（`tests/`，68 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -117,7 +117,9 @@ py -3 -m unittest discover -s tests -v
 
 - `scripts/prepare_qqp.py`：从 hf-mirror 下载 GLUE/QQP（train 363,846 行 / dev 40,430 行），转成 `data/external/qqp/{train,dev}.jsonl`（字段 `q1/q2/label`），数据目录已在 `.gitignore` 中排除。
 - `scripts/train_siamese_qqp.py`：英文词级分词（`mode="word"`）训练 InfoNCE 孪生网络，2 万样本对 6 epoch，dev 同义判定准确率 0.6552（AUC 0.6752），800 候选 Top-1 检索 0.29。
-- 局限：QQP 为英文通用问句，与中文校园 FAQ 不同域，仅作“指定数据集 + 孪生网络”的可复现实验；线上生产仍用 BGE + 字面混合。中文保险 QA 未找到可稳定访问的数据源，未接入。
+- 局限：QQP 为英文通用问句，与中文校园 FAQ 不同域，仅作“指定数据集 + 孪生网络”的可复现实验；线上生产仍用 BGE + 字面混合。
+- 新增 `scripts/prepare_lcqmc.py`（LCQMC 中文问句相似度，238,766 训练对 / 8,802 验证对）与 `scripts/prepare_insurance_qa.py`（Ddream-ai/InsuranceCorpus，3,788 条中文保险咨询-回复）；中文字符级孪生网络 dev 同义判定 0.6838、AUC 0.7627、800 候选 Top-1 0.8912。
+- 中文保险 QA 公开版只有 3,788 条，课程要求的约 2 万对版本（Chatopera insuranceqa-corpus-zh）数据需从其飞书/网盘获取，本机镜像不可达；换成 `{"q1","q2","label"}` JSONL 后可直接复用 `train_siamese_qqp.py` 训练。
 
 ## 3. 本次复核结果（2026-12-11，实跑证据）
 
