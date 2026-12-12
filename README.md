@@ -315,6 +315,7 @@ py -3 train.py --seed 42                      # 指定划分随机种子
 - **预训练句向量**：BGE-small-zh（sentence-BERT 类中文模型），CPU 推理，产物目录 `data/models/bge-small-zh`。
 
 ```bash
+python scripts/demo_requirements.py  # 一次性演示：字面 vs 句向量检索、三个孪生模型的余弦相似度、保险语料检索
 py -3 scripts/train_siamese.py     # 自训孪生网络（约 1 分钟，CPU）
 py -3 scripts/download_sbert.py    # 下载 BGE 模型（约 100 MB，走 hf-mirror）
 py -3 scripts/eval_semantic.py     # 对比三种方案的 Top-1

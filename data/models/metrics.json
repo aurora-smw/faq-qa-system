@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T23:13:05",
+  "generated_at": "2026-12-12T19:55:22",
   "seed": 42,
   "splits": {
     "train": 187,
@@ -388,5 +388,10 @@
     ]
   },
   "model_file": "data/models/faq_clf.joblib",
-  "model_size_kb": 710.7
+  "model_size_kb": 1605.6,
+  "split_ratio": {
+    "train": 0.65,
+    "val": 0.2,
+    "test": 0.15
+  }
 }
