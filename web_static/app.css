@@ -285,8 +285,18 @@ a:focus-visible {
 
 .mini-questions {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   padding: 0 2px;
+  max-height: min(38vh, 330px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.mini-questions::-webkit-scrollbar { width: 6px; }
+.mini-questions::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .35);
 }
 
 .mini-question {

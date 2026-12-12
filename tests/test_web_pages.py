@@ -42,6 +42,11 @@ class TopicPopupTest(unittest.TestCase):
         self.assertIn('id="topicPopupList"', html)
         self.assertIn('class="topic-popup-mask"', html)
 
+    def test_quick_mini_lists_ten_questions(self):
+        html = web_demo.render_page()
+        self.assertEqual(html.count('class="mini-question"'), 10)
+        self.assertEqual(html.count('class="mini-index"'), 10)
+
     def test_script_opens_popup_and_asks_question(self):
         source = (Path(web_demo.__file__).parent / "web_static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("function openTopicPopup", source)

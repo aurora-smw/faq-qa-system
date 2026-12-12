@@ -730,7 +730,15 @@ def render_suggestions() -> str:
 def render_quick_mini() -> str:
     picks = [
         TOPIC_GROUPS[0]["questions"][0],
+        TOPIC_GROUPS[0]["questions"][1],
         TOPIC_GROUPS[3]["questions"][0],
+        TOPIC_GROUPS[3]["questions"][6],
+        TOPIC_GROUPS[1]["questions"][0],
+        TOPIC_GROUPS[2]["questions"][0],
+        TOPIC_GROUPS[2]["questions"][1],
+        TOPIC_GROUPS[4]["questions"][0],
+        TOPIC_GROUPS[4]["questions"][1],
+        TOPIC_GROUPS[5]["questions"][0],
     ]
     items: List[str] = []
     for idx, question in enumerate(picks, start=1):
