@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**44 项单元测试全过（含本地模型 5 项、训练平台 8 项中可跑的 2 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**51 项单元测试全过（含本地模型 5 项、训练平台 8 项中可跑的 2 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -90,7 +90,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，44 项，unittest）
+### 2.5 测试（`tests/`，51 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -126,6 +126,8 @@ py -3 -m unittest discover -s tests -v
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
 
 > 2026-12-12 收尾补记：训练平台在训练保存后自动热加载新模型（`TrainingPlatform.set_reload_hook` + `web_demo` 挂 `_ml.reload`，commit `fb48d3a`），训练完成提示改为去"智能问答/推理预测"验证；`Ran 44 tests ... OK`。其余 12-11 证据未变。
+>
+> 2026-12-12 15:50 公网加固补记：新增 `tests/test_public_safety.py` 7 项用例（健康检查、GZip 注册、后台口令、按 IP 限流），总计 51 项全过。`GET /api/health` 返回状态/版本/FAQ 数/鉴权与限流开关；`GZipMiddleware` 压缩文本响应（首页 163 KB → 约 30 KB），SSE 不压缩；`/api/ask`、`/api/ask/stream` 按 IP 滑动窗口限流（`FAQ_RATE_LIMIT`，默认 60/分钟，429 + `Retry-After`）；`FAQ_ADMIN_TOKEN` 未设置时启动日志告警。新增 `.github/workflows/ci.yml`（Python 3.9/3.11 跑测试 + `evaluate.py`）。
 
 ## 4. 常见问题
 
