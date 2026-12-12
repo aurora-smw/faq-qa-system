@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**61 项单元测试全过（含本地模型 5 项、训练平台 12 项、语义检索 6 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**66 项单元测试全过（含本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与 QQP 数据 5 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -90,7 +90,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）、torch/transformers/sentence-transformers（语义检索）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，61 项，unittest）
+### 2.5 测试（`tests/`，66 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -103,12 +103,21 @@ py -3 evaluate.py
 | `tests/test_web_pages.py` | 4 | 首页多视图标记、知识库数据、反馈统计接口、旧路由跳转 |
 | `tests/test_ml.py` | 5 | 划分确定性、三集不重叠、测试集覆盖 95 FAQ、不同种子、重排输出 |
 | `tests/test_training_platform.py` | 8 | 划分覆盖 377/95、重划分、预览字段、三种模型选项、非法类型拒绝、预测排序、空输入拒绝、训练后 reload 钩子 |
+| `tests/test_semantic.py` | 6 | 词向量训练、向量相似度排序、混合打分、模型持久化、缺模型回退、字面/语义分项 |
+| `tests/test_siamese_tokenizer.py` | 4 | 英文词级切分、数字保留、中文字符模式不变、词表 unk |
+| `tests/test_qqp_data.py` | 1 | QQP dev 字段与标签（缺数据自动跳过） |
 
 ```powershell
 py -3 -m unittest discover -s tests -v
 ```
 
-> 未安装 scikit-learn 时，`tests/test_ml.py` 5 项与 `tests/test_training_platform.py` 的 2 项推理测试自动跳过，其余 37 项照常执行。测试会临时改写 `data/splits/`，结束后按原始字节恢复。
+> 未安装 scikit-learn 时，`tests/test_ml.py` 5 项与 `tests/test_training_platform.py` 的 2 项推理测试自动跳过，其余 59 项照常执行。测试会临时改写 `data/splits/`，结束后按原始字节恢复。
+
+### 2.6 指定数据集对照实验（QQP）
+
+- `scripts/prepare_qqp.py`：从 hf-mirror 下载 GLUE/QQP（train 363,846 行 / dev 40,430 行），转成 `data/external/qqp/{train,dev}.jsonl`（字段 `q1/q2/label`），数据目录已在 `.gitignore` 中排除。
+- `scripts/train_siamese_qqp.py`：英文词级分词（`mode="word"`）训练 InfoNCE 孪生网络，2 万样本对 6 epoch，dev 同义判定准确率 0.6552（AUC 0.6752），800 候选 Top-1 检索 0.29。
+- 局限：QQP 为英文通用问句，与中文校园 FAQ 不同域，仅作“指定数据集 + 孪生网络”的可复现实验；线上生产仍用 BGE + 字面混合。中文保险 QA 未找到可稳定访问的数据源，未接入。
 
 ## 3. 本次复核结果（2026-12-11，实跑证据）
 

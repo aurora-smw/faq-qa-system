@@ -16,3 +16,4 @@ data/pending_faqs.json
 data/admin_audit.jsonl
 data/models/bge-small-zh/
 data/models/hf-cache/
+data/external/
