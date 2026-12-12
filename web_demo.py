@@ -1178,8 +1178,12 @@ def pwa_icon(name: str):
 
 
 @app.get("/", response_class=HTMLResponse)
-def home() -> str:
-    return render_page()
+def home() -> HTMLResponse:
+    # 页面内联 CSS/JS，禁用浏览器启发式缓存，保证数据更新后刷新即生效
+    return HTMLResponse(
+        render_page(),
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"},
+    )
 
 
 @app.get("/topics")
