@@ -1492,7 +1492,7 @@
         renderTrainPage();
         if (!trainState.running) {
           stopTrainPolling();
-          if (trainState.status === "done") showToast("训练完成");
+          if (trainState.status === "done") showToast("训练完成，新模型已自动加载，可直接在智能问答/推理预测中验证效果");
         }
       } catch (error) {
         stopTrainPolling();

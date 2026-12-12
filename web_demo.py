@@ -50,6 +50,7 @@ _items = expand_questions(_df)
 _retriever = FAQRetriever()
 _retriever.build_index(_items)
 _ml = ModelReranker()
+PLATFORM.set_reload_hook(_ml.reload)
 
 FAQ_COUNT = len(_df)
 SAMPLE_COUNT = len(_items)

@@ -83,5 +83,17 @@ class TrainingPredictTest(unittest.TestCase):
         self.assertFalse(result["ok"])
 
 
+class TrainingReloadHookTest(unittest.TestCase):
+    def test_reload_hook_is_called(self):
+        calls = []
+        original = PLATFORM._reload_hook
+        try:
+            PLATFORM.set_reload_hook(lambda: calls.append(1))
+            PLATFORM._reload_active_model()
+            self.assertEqual(calls, [1])
+        finally:
+            PLATFORM.set_reload_hook(original)
+
+
 if __name__ == "__main__":
     unittest.main()
