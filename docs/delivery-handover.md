@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**43 项单元测试全过（含本地模型 5 项、训练平台 7 项中可跑的 2 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**44 项单元测试全过（含本地模型 5 项、训练平台 8 项中可跑的 2 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -90,7 +90,7 @@ py -3 evaluate.py
 | `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，43 项，unittest）
+### 2.5 测试（`tests/`，44 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|
@@ -102,13 +102,13 @@ py -3 evaluate.py
 | `tests/test_admin.py` | 2 | 导入去重与待审核、审计倒序 |
 | `tests/test_web_pages.py` | 4 | 首页多视图标记、知识库数据、反馈统计接口、旧路由跳转 |
 | `tests/test_ml.py` | 5 | 划分确定性、三集不重叠、测试集覆盖 95 FAQ、不同种子、重排输出 |
-| `tests/test_training_platform.py` | 7 | 划分覆盖 377/95、重划分、预览字段、三种模型选项、非法类型拒绝、预测排序、空输入拒绝 |
+| `tests/test_training_platform.py` | 8 | 划分覆盖 377/95、重划分、预览字段、三种模型选项、非法类型拒绝、预测排序、空输入拒绝、训练后 reload 钩子 |
 
 ```powershell
 py -3 -m unittest discover -s tests -v
 ```
 
-> 未安装 scikit-learn 时，`tests/test_ml.py` 5 项与 `tests/test_training_platform.py` 的 2 项推理测试自动跳过，其余 36 项照常执行。测试会临时改写 `data/splits/`，结束后按原始字节恢复。
+> 未安装 scikit-learn 时，`tests/test_ml.py` 5 项与 `tests/test_training_platform.py` 的 2 项推理测试自动跳过，其余 37 项照常执行。测试会临时改写 `data/splits/`，结束后按原始字节恢复。
 
 ## 3. 本次复核结果（2026-12-11，实跑证据）
 
@@ -124,6 +124,8 @@ py -3 -m unittest discover -s tests -v
 | 训练平台 | 数据页 187/95/95、6 主题分布；配置页 3 种模型与结构摘要；训练页实跑约 11 秒、12 条日志、损失曲线 4.86→2.35；模型页注册表 1 条；预测页返回主题与 Top-3 概率；`/api/train/*` 全 200 |
 | PPT | `python-pptx` 可打开，11 页；第 1/3/8 页文本数字与实跑一致（95/377/282、81.17%/94.69%/93.68%/76.95%、HTTP 200、Candidates=3） |
 | 文档一致性 | 旧稿里 `top1_accuracy: 0.7984`、`top3_accuracy: 0.9496`、两处"24 项测试"、失效的 trycloudflare 域名已全部修正 |
+
+> 2026-12-12 收尾补记：训练平台在训练保存后自动热加载新模型（`TrainingPlatform.set_reload_hook` + `web_demo` 挂 `_ml.reload`，commit `fb48d3a`），训练完成提示改为去"智能问答/推理预测"验证；`Ran 44 tests ... OK`。其余 12-11 证据未变。
 
 ## 4. 常见问题
 
