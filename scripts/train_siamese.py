@@ -1,23 +1,15 @@
-"""训练孪生网络句向量模型（字符级 BiLSTM + Attention）。
+"""训练孪生网络句向量（字符级 BiLSTM + Attention，InfoNCE，纯 CPU）。
 
-用法：
-    py -3 scripts/train_siamese.py            # 用 data/splits/train.jsonl 训练并保存
-    py -3 scripts/train_siamese.py --epochs 60 --seed 42
-
-产物：
-    data/models/siamese.pt        模型 + 词表 + 配置
-    data/models/siamese_meta.json 训练元信息（用于报告/复现）
-
-评估：
-    在验证/测试集上计算“最近邻是否同 FAQ”的 Top-1 命中率，
-    并与 TF-IDF 检索基线对比（见 scripts/eval_semantic.py）。
+数据扩充策略：
+    - 训练池用 train + val 两个划分（282 条问法），测试集 95 条只用于最终评估；
+    - 每个锚点取同 FAQ 的 3 条其他问法作正样本；
+    - 每个锚点再用同义改写规则生成 2 条正样本（去前缀、疑问词/动词替换）；
+    - 训练时锚点做字符随机丢弃增强，批内其他 FAQ 作负样本（默认 batch 128）。
 """
 from __future__ import annotations
 
-import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,69 +17,65 @@ sys.path.insert(0, str(BASE_DIR))
 
 from src.siamese import build_pairs, evaluate, save_model, train_model  # noqa: E402
 
-TRAIN_PATH = BASE_DIR / "data" / "splits" / "train.jsonl"
-VAL_PATH = BASE_DIR / "data" / "splits" / "val.jsonl"
-TEST_PATH = BASE_DIR / "data" / "splits" / "test.jsonl"
+SPLIT_DIR = BASE_DIR / "data" / "splits"
 MODEL_PATH = BASE_DIR / "data" / "models" / "siamese.pt"
 META_PATH = BASE_DIR / "data" / "models" / "siamese_meta.json"
 
 
-def load_records(path: Path) -> list:
-    records = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        row = json.loads(line)
-        records.append({"question": row["text"], "faq": int(row["faq"])})
-    return records
+def load_split(name: str) -> list:
+    path = SPLIT_DIR / f"{name}.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [{"question": row["text"], "faq": row["faq"], "topic": row.get("topic", "")} for row in rows]
+
+
+def load_faq_index() -> list:
+    import csv
+
+    rows = []
+    with (BASE_DIR / "data" / "faq_knowledge_base.csv").open(encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            rows.append({"question": row["question"], "faq": int(row["faq"])})
+    return rows
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="训练孪生网络句向量模型")
-    parser.add_argument("--epochs", type=int, default=120)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--lr", type=float, default=2e-3)
-    parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--emb-dim", type=int, default=128)
-    parser.add_argument("--hidden-dim", type=int, default=128)
-    args = parser.parse_args()
-
-    train = load_records(TRAIN_PATH)
-    val = load_records(VAL_PATH)
-    test = load_records(TEST_PATH)
-    print(f"train={len(train)} val={len(val)} test={len(test)}")
-
-    started = time.perf_counter()
-    pairs = build_pairs(train, seed=args.seed)
-    print(f"pairs={len(pairs)}")
+    train_records = load_split("train")
+    val_records = load_split("val")
+    test_records = load_split("test")
+    faq_index = load_faq_index()
+    pool = train_records + val_records  # 训练池用 train+val（282 条），test 只做最终评估
+    pairs = build_pairs(pool, seed=7, positives_per_anchor=3, paraphrase_rounds=2)
+    print(f"训练池 {len(pool)} 条问法 -> {len(pairs)} 个正样本对（3 正样本 + 2 改写）")
     model, encoder, meta = train_model(
         pairs,
-        val_records=val,
-        epochs=args.epochs,
-        batch_size=args.batch_size,
-        lr=args.lr,
-        seed=args.seed,
-        emb_dim=args.emb_dim,
-        hidden_dim=args.hidden_dim,
+        val_records=None,
+        epochs=60,
+        batch_size=128,
+        lr=2e-3,
+        seed=7,
+        temperature=0.07,
     )
-    elapsed = round(time.perf_counter() - started, 2)
+    val_metrics = evaluate(model, encoder, val_records, reference=faq_index)
+    test_metrics = evaluate(model, encoder, test_records, reference=faq_index)
+    meta.update(
+        {
+            "train_pool": len(pool),
+            "reference": "train split (187 questions)",
+            "pairs": len(pairs),
+            "positives_per_anchor": 3,
+            "paraphrase_rounds": 2,
+            "val_top1_in_training_pool": val_metrics["top1"],
+            "test_top1": test_metrics["top1"],
+            "test_mean_best_sim": test_metrics["mean_best_sim"],
+            "index": "95 standard FAQ questions",
+        }
+    )
     save_model(MODEL_PATH, model, encoder, meta)
-
-    val_metrics = evaluate(model, encoder, val)
-    test_metrics = evaluate(model, encoder, test)
-    result = {
-        **meta,
-        "train_seconds": elapsed,
-        "val": val_metrics,
-        "test": test_metrics,
-        "model_bytes": MODEL_PATH.stat().st_size,
-    }
-    META_PATH.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"elapsed_s": elapsed, "val": val_metrics, "test": test_metrics}, ensure_ascii=False))
-    print(f"saved {MODEL_PATH} ({result['model_bytes']} bytes)")
+    META_PATH.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({k: meta[k] for k in ("pairs", "train_pool", "epochs_run", "best_epoch", "best_val_top1", "test_top1")}, ensure_ascii=False))
+    print("saved:", MODEL_PATH)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

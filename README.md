@@ -122,7 +122,7 @@ py -3 evaluate.py
 py -3 -m unittest discover -s tests -v
 ```
 
-当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排、语义混合打分，共 61 项（Web 页面与接口 12 项、本地模型 5 项、训练平台 12 项、语义检索 6 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 54 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
+当前覆盖：标准问法精确命中、口语化改写、Top-3 FAQ 去重、停用词过滤、无关问题低置信度、查询归一化、多轮指代、反馈写读、隐私/注入/超范围护栏、后台导入去重与操作审计、数据划分与模型重排、语义混合打分，共 66 项（Web 页面与接口 12 项、本地模型 5 项、训练平台 12 项、语义检索 6 项、孪生分词与 QQP 数据 5 项）。未安装 scikit-learn 时，模型相关 5 项与训练平台推理 2 项会自动跳过，其余 59 项照常通过。GitHub Actions（`.github/workflows/ci.yml`）会在 push / PR 时于 Python 3.9 与 3.11 上自动跑全部测试和 `evaluate.py`。
 
 ### Web Demo
 
@@ -326,7 +326,15 @@ FAQ_SEMANTIC_BACKEND=siamese|sbert # 强制使用某条通道
 FAQ_SEMANTIC_DISABLE=1             # 完全关闭语义检索
 ```
 
-测试集 Top-1：TF-IDF 0.7474，孪生网络 0.6526，BGE 0.8842，混合（BGE 0.7）0.8421。孪生网络受 187 条训练样本限制，仅作可复现的对照实现；生产默认走 BGE + 字面混合。界面中候选卡会显示“字面 x.xx · 语义 x.xx”，侧栏显示当前检索通道。
+测试集 Top-1：TF-IDF 0.7474，孪生网络 0.80（扩充同义问法与改写增强后重训，索引为 95 条标准问法），BGE 0.8842，混合（BGE 0.7）0.8421。孪生网络受 282 条训练问法限制，仅作可复现的对照实现；生产默认走 BGE + 字面混合。另在 Quora Question Pairs（QQP）上做了英文同义判定对照实验：2 万样本对、6 epoch，dev 同义判定准确率 0.6552（AUC 0.6752）、800 候选 Top-1 检索 0.29，脚本为 `scripts/prepare_qqp.py` 与 `scripts/train_siamese_qqp.py`。
+指定数据集实验（QQP）：
+
+```bash
+python scripts/prepare_qqp.py                       # 下载 GLUE/QQP 到 data/external/qqp（约 33 MB，走 hf-mirror）
+python scripts/train_siamese_qqp.py --max-pairs 20000 --epochs 6 --lr 1e-3
+```
+
+产物为 `data/models/siamese_qqp.pt` 与 `siamese_qqp_meta.json`；`data/external/` 不随仓库提交。中文保险行业 QA 数据集在可访问的镜像上未找到稳定来源，暂未接入，报告中已注明；接入方式与 QQP 相同（转成 `{"q1","q2","label"}` JSONL 后复用同一训练脚本即可）。界面中候选卡会显示“字面 x.xx · 语义 x.xx”，侧栏显示当前检索通道。
 
 ### 效果评估页
 
@@ -457,4 +465,4 @@ py -3 web_demo.py
 
 目前已完成轻量版骨架、95 条 FAQ 知识库、377 个检索样本、评估脚本与效果评估页、多视图玻璃拟态 FastAPI Web Demo、6 类主题与 60 个快捷问题，以及报告/PPT/提交材料。
 
-P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，语义检索（自训孪生网络 + BGE 句向量混合，测试集 Top-1 0.8842），61 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。
+P0（会话记忆、查询归一化、反馈闭环）、P1（SSE 流式/停止、CSV 导入与审核、轻量护栏）与 P2（混合检索对比、Docker/PWA、管理审计、MIT License）已实现；本地训练模型、可复现数据划分与训练平台（数据管理 / 模型配置 / 训练管理 / 模型管理 / 推理预测）已落地，语义检索（自训孪生网络 + BGE 句向量混合，测试集 Top-1 0.8842；孪生网络扩数据后 0.80，并接入 QQP 指定数据集对照实验），66 项单元测试通过（训练平台训练完成后自动热加载新模型；公网侧补齐管理令牌强制校验、GZip、`/api/health` 与按 IP 限流，并接入 GitHub Actions CI；无 scikit-learn 时自动跳过 5 项模型与 2 项训练推理用例）。混合检索目前只做离线对比，线上仍默认字符 + IDF，效果评估页中的 BM25 指标不代表生产默认启用；Docker 配置已提供，但当前电脑未安装 Docker，未执行镜像构建。

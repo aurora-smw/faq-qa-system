@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import json
 import random
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -27,12 +28,20 @@ from src.normalizer import normalize_question
 
 PAD_ID = 0
 UNK = "<unk>"
+TOKEN_MODES = ("char", "word")
 
 
-def build_vocab(texts: Sequence[str], min_count: int = 1) -> Dict[str, int]:
+def tokenize(text: str, mode: str = "char") -> List[str]:
+    """字符级（中文）或词级（英文）切分。"""
+    if mode == "word":
+        return re.findall(r"[a-z0-9]+|[^\sa-z0-9]", str(text or "").lower())
+    return list(normalize_question(text))
+
+
+def build_vocab(texts: Sequence[str], min_count: int = 1, mode: str = "char") -> Dict[str, int]:
     counter: Dict[str, int] = {}
     for text in texts:
-        for ch in normalize_question(text):
+        for ch in tokenize(text, mode):
             counter[ch] = counter.get(ch, 0) + 1
     vocab = {UNK: 1}
     for ch, count in sorted(counter.items(), key=lambda pair: (-pair[1], pair[0])):
@@ -42,15 +51,16 @@ def build_vocab(texts: Sequence[str], min_count: int = 1) -> Dict[str, int]:
 
 
 class CharEncoder:
-    """字符级编码器：文本 -> 定长 id 序列 + 掩码。"""
+    """编码器：文本 -> 定长 id 序列 + 掩码。mode="char" 按字符（中文），"word" 按词（英文）。"""
 
-    def __init__(self, vocab: Dict[str, int], max_len: int = 32) -> None:
+    def __init__(self, vocab: Dict[str, int], max_len: int = 32, mode: str = "char") -> None:
         self.vocab = dict(vocab)
         self.unk_id = self.vocab.get(UNK, 1)
         self.max_len = max_len
+        self.mode = mode if mode in TOKEN_MODES else "char"
 
     def encode(self, text: str) -> Tuple[List[int], List[int]]:
-        chars = list(normalize_question(text))[: self.max_len]
+        chars = tokenize(text, self.mode)[: self.max_len]
         ids = [self.vocab.get(ch, self.unk_id) for ch in chars] or [self.unk_id]
         mask = [1] * len(ids)
         while len(ids) < self.max_len:
@@ -91,6 +101,7 @@ def save_model(path: Path, model: SiameseEncoder, encoder: CharEncoder, meta: Di
             "state_dict": model.state_dict(),
             "vocab": encoder.vocab,
             "max_len": encoder.max_len,
+            "mode": encoder.mode,
             "emb_dim": model.projection.out_features,
             "hidden_dim": model.lstm.hidden_size,
             "meta": meta,
@@ -101,7 +112,7 @@ def save_model(path: Path, model: SiameseEncoder, encoder: CharEncoder, meta: Di
 
 def load_model(path: Path) -> Tuple[SiameseEncoder, CharEncoder, Dict]:
     payload = torch.load(str(path), map_location="cpu")
-    encoder = CharEncoder(payload["vocab"], max_len=int(payload["max_len"]))
+    encoder = CharEncoder(payload["vocab"], max_len=int(payload["max_len"]), mode=payload.get("mode", "char"))
     model = SiameseEncoder(
         vocab_size=len(encoder.vocab),
         emb_dim=int(payload["emb_dim"]),
@@ -112,10 +123,48 @@ def load_model(path: Path) -> Tuple[SiameseEncoder, CharEncoder, Dict]:
     return model, encoder, payload.get("meta", {})
 
 
-def build_pairs(records: Sequence[Dict], seed: int = 7) -> List[Tuple[str, str, int]]:
+# 问题同义改写规则：用于扩充正样本对（不改变语义，只换说法）
+SYNONYM_PAIRS: Tuple[Tuple[str, str], ...] = (
+    ("怎么", "如何"), ("如何", "怎么"),
+    ("哪里", "在哪"), ("在哪", "哪里"),
+    ("可以", "能"), ("能", "可以"),
+    ("需要", "要"), ("要", "需要"),
+    ("办理", "申请"), ("申请", "办理"),
+    ("打印", "开具"), ("开具", "打印"),
+    ("学校", "校园"), ("校园", "学校"),
+    ("老师", "教师"), ("教师", "老师"),
+    ("多久", "多长时间"), ("多长时间", "多久"),
+    ("多少钱", "费用"), ("费用", "多少钱"),
+)
+
+PREFIXES: Tuple[str, ...] = ("请问", "我想问一下", "想问一下", "问一下", "你好，", "你好 ")
+
+
+def paraphrase(text: str, rng: random.Random, prob: float = 0.6) -> str:
+    """同义改写：去礼貌前缀 + 疑问词/动词替换 + 补问号。"""
+    out = normalize_question(text)
+    for prefix in PREFIXES:
+        if out.startswith(prefix):
+            out = out[len(prefix):]
+            break
+    if rng.random() < prob:
+        for left, right in SYNONYM_PAIRS:
+            if left in out and rng.random() < 0.5:
+                out = out.replace(left, right, 1)
+    out = out.strip("？?。 ")
+    return out + "？" if out else text
+
+
+def build_pairs(
+    records: Sequence[Dict],
+    seed: int = 7,
+    positives_per_anchor: int = 1,
+    paraphrase_rounds: int = 0,
+) -> List[Tuple[str, str, int]]:
     """构造同 FAQ 问法配对：(锚点, 正样本, faq)。
 
-    每条训练问法都与同 FAQ 的另一条问法配对；只有一条问法时与自身配对（靠字符增强区分）。
+    每条训练问法取同 FAQ 的其他问法作正样本（可多条），并用 paraphrase 生成额外改写正样本；
+    只有一条问法时退化为自身 + 改写。
     """
     rng = random.Random(seed)
     by_faq: Dict[int, List[str]] = {}
@@ -126,8 +175,11 @@ def build_pairs(records: Sequence[Dict], seed: int = 7) -> List[Tuple[str, str, 
         questions = by_faq[faq_id]
         for anchor in questions:
             others = [q for q in questions if q != anchor]
-            positive = rng.choice(others) if others else anchor
-            pairs.append((anchor, positive, faq_id))
+            for _ in range(max(1, positives_per_anchor)):
+                positive = rng.choice(others) if others else anchor
+                pairs.append((anchor, positive, faq_id))
+            for _ in range(max(0, paraphrase_rounds)):
+                pairs.append((anchor, paraphrase(anchor, rng), faq_id))
     return pairs
 
 
@@ -140,6 +192,7 @@ def _augment(text: str, rng: random.Random, drop_prob: float = 0.15) -> str:
 def train_model(
     pairs: Sequence[Tuple[str, str, int]],
     val_records: Optional[Sequence[Dict]] = None,
+    reference_records: Optional[Sequence[Dict]] = None,
     epochs: int = 120,
     batch_size: int = 64,
     lr: float = 2e-3,
@@ -149,12 +202,13 @@ def train_model(
     max_len: int = 32,
     temperature: float = 0.07,
     patience: int = 20,
+    mode: str = "char",
 ) -> Tuple[SiameseEncoder, CharEncoder, Dict]:
     torch.manual_seed(seed)
     random.seed(seed)
     texts = [text for pair in pairs for text in pair[:2]]
-    vocab = build_vocab(texts)
-    encoder = CharEncoder(vocab, max_len=max_len)
+    vocab = build_vocab(texts, mode=mode)
+    encoder = CharEncoder(vocab, max_len=max_len, mode=mode)
     model = SiameseEncoder(len(vocab), emb_dim=emb_dim, hidden_dim=hidden_dim)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=1e-3)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="max", factor=0.5, patience=8)
@@ -197,7 +251,7 @@ def train_model(
         record = {"epoch": epoch, "loss": round(total_loss / max(batches, 1), 4)}
         if val_records:
             model.eval()
-            metrics = evaluate(model, encoder, val_records)
+            metrics = evaluate(model, encoder, val_records, reference=reference_records)
             record.update({"val_top1": metrics["top1"], "val_sim": metrics["mean_best_sim"]})
             scheduler.step(metrics["top1"])
             score = metrics["top1"]
@@ -220,6 +274,7 @@ def train_model(
         "best_epoch": best_epoch,
         "best_val_top1": round(max(best_score, 0.0), 4),
         "batch_size": batch_size,
+        "mode": mode,
         "emb_dim": emb_dim,
         "hidden_dim": hidden_dim,
         "pairs": len(pairs),
@@ -238,23 +293,40 @@ def encode_texts(model: SiameseEncoder, encoder: CharEncoder, texts: Sequence[st
     return vectors.tolist()
 
 
-def evaluate(model: SiameseEncoder, encoder: CharEncoder, records: Sequence[Dict]) -> Dict[str, float]:
-    """最近邻评估：每条问法找最相似的*其他*问法，看是否同 FAQ。"""
-    questions = [record["question"] for record in records]
-    labels = [int(record["faq"]) for record in records]
-    vectors = torch.tensor(encode_texts(model, encoder, questions))
-    similarity = vectors @ vectors.T
+def evaluate(
+    model: SiameseEncoder,
+    encoder: CharEncoder,
+    records: Sequence[Dict],
+    reference: Optional[Sequence[Dict]] = None,
+) -> Dict[str, float]:
+    """检索评估：用 reference 建索引，records 作查询，最近邻是否同 FAQ。
+
+    val/test 划分里每个 FAQ 只有一条问法，因此必须用另一批问法做索引（与线上一致：
+    索引是全部标准问法）。不传 reference 时退化为"记录自身互查"，只适合有重复 FAQ 的训练集。
+    """
+    pool = list(reference) if reference else list(records)
+    pool_questions = [item["question"] for item in pool]
+    pool_labels = [int(item["faq"]) for item in pool]
+    pool_vectors = torch.tensor(encode_texts(model, encoder, pool_questions))
+    query_vectors = torch.tensor(encode_texts(model, encoder, [item["question"] for item in records]))
+    similarity = query_vectors @ pool_vectors.T
     correct = 0
-    positive_sims: List[float] = []
-    for index, label in enumerate(labels):
-        row = similarity[index].clone()
-        row[index] = -1.0
+    best_sims: List[float] = []
+    for index, record in enumerate(records):
+        row = similarity[index]
+        if reference is None:
+            # 自身互查时排除自己这条问法，避免恒等命中
+            for position, item in enumerate(pool):
+                if item["question"] == record["question"] and int(item["faq"]) == int(record["faq"]):
+                    row = row.clone()
+                    row[position] = -1.0
+                    break
         best = int(torch.argmax(row))
-        if labels[best] == label:
+        if pool_labels[best] == int(record["faq"]):
             correct += 1
-        positive_sims.append(float(similarity[index][best]))
+        best_sims.append(float(row[best]))
     total = len(records) or 1
     return {
         "top1": round(correct / total, 4),
-        "mean_best_sim": round(sum(positive_sims) / total, 4),
+        "mean_best_sim": round(sum(best_sims) / total, 4),
     }
