@@ -26,9 +26,10 @@
 - `tests/test_admin.py`：后台导入去重与操作审计
 - `tests/test_llm.py`：模型适配、提示词上下文与无 Key 回退测试
 - `tests/test_ml.py`：数据划分确定性与重排测试（无 scikit-learn 时自动跳过）
+- `tests/test_semantic.py`：语义混合打分、按 FAQ 聚合、权重与降级测试
 - `train.py`、`src/ml.py`：本地训练脚本与模型重排模块
 - `data/models/faq_clf.joblib`、`data/models/metrics.json`、`data/splits/`：模型与数据划分产物
-- `requirements-ml.txt`：可选训练依赖（scikit-learn）
+- `requirements-ml.txt`：可选训练依赖（scikit-learn / torch / transformers）
 
 ## 二、项目文档
 
@@ -93,13 +94,13 @@ FAQ-defense-final-submission.pptx
 - PWA：manifest、Service Worker 与 192/512/180 图标已注册，浏览器可安装为独立窗口
 - Docker：提供 `Dockerfile`、`docker-compose.yml`；本机未安装 Docker，未执行镜像构建
 - License：MIT
-- 55 项单元测试全部通过（检索、归一化、多轮/反馈、模型与重排、护栏、后台/审计、Web 页面与接口、数据划分、训练平台、公网安全）
+- 61 项单元测试全部通过（检索、归一化、多轮/反馈、模型与重排、护栏、后台/审计、Web 页面与接口、数据划分、训练平台、语义检索、公网安全）
 - PPT 可被 `python-pptx` 打开，共 11 页
 - 本地训练模型：`py -3 train.py` 训练 95 类 FAQ 分类与 6 类主题分类；测试集 FAQ Top-1 61.05% / Top-3 74.74%、主题准确率 82.11%，测试集重排 Top-1 74.74% → 76.84%；`/api/ml/info` ready，页面“模型重排”按钮可用（默认关闭）
 - 2026-12-11 交付复核：43 项单元测试再次全过（含本地模型 5 项；训练平台 2 项需 sklearn）；`py -3 evaluate.py` 实跑 95 FAQ / 377 样本 / 282 别名、Top-1 81.17%、Top-3 94.69%、MRR 0.8714；Web Demo 15 项接口检查（首页、视图页面、PWA 资源、`/admin`、`/api/config`、单轮问答、多轮指代、SSE 流式、`/api/metrics`、`/api/kb`、`/api/feedback/stats`、管理审计）全部通过；PPT 11 页文本指标与实跑一致
 - 2026-12-12 收尾：修复训练平台训练完成后仍用旧重排模型的问题（保存模型后自动热加载，`src/training_platform.py` + `web_demo.py`），训练平台用例 7→8 项，总计 44 项单元测试全过（commit fb48d3a）
 - 2026-12-12 公网加固：`/api/health`、GZip、按 IP 限流、后台令牌强制校验与启动告警、GitHub Actions CI；新增 7 项用例，总计 51 项单元测试全过
-- 2026-12-12 训练过程展示：训练管理新增 5 阶段步骤条（含每阶段明细）、耗时计时、日志时间戳与结果空态占位；新增 4 项用例，总计 55 项单元测试全过
+- 2026-12-12 语义检索：新增自训孪生网络（BiLSTM+Attention，InfoNCE）与 BGE-small-zh 预训练句向量两条通道，与字面 TF-IDF 加权混合（默认 0.7），候选卡展示字面/语义分项；新增 6 项用例，总计 61 项单元测试全过。评估：TF-IDF val/test Top-1 0.80/0.7474，孪生网络 0.6526/0.6526，BGE 0.8316/0.8842，混合（BGE 0.7）val/test 0.8211/0.8421
 
 ## 六、当前运行方式
 

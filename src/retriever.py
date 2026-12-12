@@ -20,6 +20,9 @@ class SearchResult:
     answer: str
     score: float
     source: str
+    tfidf_score: float = 0.0
+    semantic_score: float = 0.0
+    retrieval: str = "tfidf"
 
 
 class FAQRetriever:
@@ -28,6 +31,8 @@ class FAQRetriever:
         self.vectors: List[Counter] = []
         self.norms: List[float] = []
         self.idf: Dict[str, float] = {}
+        self.semantic = None
+        self.semantic_weight = 0.5
 
     @staticmethod
     def tokenize(text: str) -> List[str]:
@@ -70,6 +75,11 @@ class FAQRetriever:
         self.vectors = [self.weighted_vectorize(item["question"]) for item in self.items]
         self.norms = [self.norm(vector) for vector in self.vectors]
 
+    def attach_semantic(self, index, weight: float = 0.5) -> None:
+        """挂载语义检索通道（孪生网络/sentence-BERT 句向量索引）。"""
+        self.semantic = index
+        self.semantic_weight = max(0.0, min(1.0, float(weight)))
+
     def search(
         self,
         user_question: str,
@@ -82,6 +92,14 @@ class FAQRetriever:
 
         query_vector = self.weighted_vectorize(user_question)
         query_norm = self.norm(query_vector)
+        semantic_scores: Dict[int, float] = {}
+        if self.semantic is not None:
+            try:
+                semantic_scores = self.semantic.scores(user_question)
+            except Exception as exc:  # 语义通道异常时退回纯字面检索
+                print(f"[retriever] 语义通道异常，降级为字面检索：{exc}")
+                semantic_scores = {}
+
         best_by_faq: Dict[int, tuple] = {}
         for item, vector, vector_norm in zip(self.items, self.vectors, self.norms):
             faq_id = int(item["faq"])
@@ -89,15 +107,22 @@ class FAQRetriever:
                 continue
             if exclude_question is not None and item["question"] == exclude_question:
                 continue
-            score = self.cosine_similarity(query_vector, vector, query_norm, vector_norm)
+            tfidf_score = self.cosine_similarity(query_vector, vector, query_norm, vector_norm)
+            semantic_score = float(semantic_scores.get(faq_id, 0.0)) if semantic_scores else 0.0
+            if semantic_scores:
+                score = self.semantic_weight * semantic_score + (1.0 - self.semantic_weight) * tfidf_score
+                retrieval = "hybrid"
+            else:
+                score = tfidf_score
+                retrieval = "tfidf"
             current = best_by_faq.get(faq_id)
             if current is None or score > current[0]:
-                best_by_faq[faq_id] = (score, item)
+                best_by_faq[faq_id] = (score, item, tfidf_score, semantic_score, retrieval)
 
         scored_items = list(best_by_faq.values())
         scored_items.sort(key=lambda pair: pair[0], reverse=True)
         results: List[SearchResult] = []
-        for score, item in scored_items[:top_k]:
+        for score, item, tfidf_score, semantic_score, retrieval in scored_items[:top_k]:
             results.append(
                 SearchResult(
                     faq_id=int(item["faq"]),
@@ -105,6 +130,9 @@ class FAQRetriever:
                     answer=item["answer"],
                     score=float(score),
                     source=item["source"],
+                    tfidf_score=float(tfidf_score),
+                    semantic_score=float(semantic_score),
+                    retrieval=retrieval,
                 )
             )
         return results

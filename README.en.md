@@ -40,7 +40,7 @@ data/        FAQ CSV, alias map, evaluation dashboard data, splits/ and models/
 src/         loader, retriever, normalizer, guardrails, LLM client, ml reranker, training_platform
 web_static/  CSS / JS / PWA manifest and icons
 web_demo.py  FastAPI app and page templates
-tests/       unittest suite (55 tests)
+tests/       unittest suite (61 tests)
 train.py     local training: split, classifiers, rerank evaluation
 tools/       evaluation dashboard builder
 docs/        report, defense deck notes, screenshots (including training pages), handover guide

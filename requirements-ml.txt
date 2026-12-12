@@ -1,3 +1,12 @@
 # 可选依赖：本地训练模型（train.py）与在线重排（src/ml.py）
 # 不安装时 Web Demo 仍可运行，/api/ask?rerank=1 会回退到纯检索。
 scikit-learn>=1.3.0
+
+# 语义检索（可选）：自训孪生网络句向量
+# 只跑 CPU 即可；安装后 scripts/train_siamese.py 可训练 data/models/siamese.pt
+torch>=2.0.0
+
+# 语义检索（可选）：预训练 sentence-BERT（BGE 中文小模型）
+# 安装后用 scripts/download_sbert.py 下载模型到 data/models/bge-small-zh
+transformers>=4.40.0
+sentence-transformers>=3.0.0

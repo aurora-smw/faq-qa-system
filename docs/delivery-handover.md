@@ -5,7 +5,7 @@
 
 ## 0. 一句话状态
 
-校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**55 项单元测试全过（含本地模型 5 项、训练平台 12 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
+校园 FAQ 智能问答系统已经可运行、可验证、可答辩：**61 项单元测试全过（含本地模型 5 项、训练平台 12 项、语义检索 6 项），检索指标与文档一致，本地训练模型与数据划分已落地，训练平台 5 页可用，Web Demo 15 项接口检查全过，PPT 11 页**。剩下的都是需要人的账号或外部环境才能做的事（录视频、传平台、装 Docker），代码侧没有未完成项。
 
 ## 1. 三分钟跑起来
 
@@ -87,10 +87,10 @@ py -3 evaluate.py
 | `README.md` / `README.en.md` | 中文/英文项目说明 |
 | `Dockerfile`、`docker-compose.yml`、`.dockerignore` | 容器化（本机无 Docker，未做真机构建） |
 | `configure_ai.ps1`、`.env.example` | 可选 AI 增强的本地配置（`.env` 不入库） |
-| `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）；不装也能运行 |
+| `requirements-ml.txt` | 可选依赖 scikit-learn（本地训练与重排）、torch/transformers/sentence-transformers（语义检索）；不装也能运行 |
 | `LICENSE` | MIT |
 
-### 2.5 测试（`tests/`，55 项，unittest）
+### 2.5 测试（`tests/`，61 项，unittest）
 
 | 文件 | 项数 | 覆盖 |
 |---|---:|---|

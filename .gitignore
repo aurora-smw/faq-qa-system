@@ -14,3 +14,5 @@ write_probe.txt
 temp-copy-target.bin
 data/pending_faqs.json
 data/admin_audit.jsonl
+data/models/bge-small-zh/
+data/models/hf-cache/
