@@ -1,251 +1,251 @@
 {
-  "generated_at": "2026-12-11 22:22",
+  "generated_at": "2026-12-13 20:34",
   "dataset": {
-    "faq_count": 95,
-    "sample_count": 377,
-    "alias_count": 282,
-    "eval_sample_count": 377
+    "faq_count": 375,
+    "sample_count": 1497,
+    "alias_count": 1122,
+    "eval_sample_count": 1497
   },
   "overall": {
-    "count": 377,
-    "top1": 0.8117,
-    "top3": 0.9469,
-    "mrr": 0.8714
+    "count": 1497,
+    "top1": 0.646,
+    "top3": 0.853,
+    "mrr": 0.7417
   },
   "standard": {
-    "count": 95,
-    "top1": 0.9368,
-    "top3": 0.9895,
-    "mrr": 0.9632
+    "count": 375,
+    "top1": 0.8507,
+    "top3": 0.976,
+    "mrr": 0.9098
   },
   "alias": {
-    "count": 282,
-    "top1": 0.7695,
-    "top3": 0.9326,
-    "mrr": 0.8404
+    "count": 1122,
+    "top1": 0.5775,
+    "top3": 0.8119,
+    "mrr": 0.6855
   },
   "confidence_buckets": [
     {
       "label": "高置信 ≥ 0.75",
-      "total": 195,
-      "correct": 181,
-      "accuracy": 0.9282
+      "total": 780,
+      "correct": 610,
+      "accuracy": 0.7821
     },
     {
       "label": "可参考 0.45–0.75",
-      "total": 158,
-      "correct": 112,
-      "accuracy": 0.7089
+      "total": 662,
+      "correct": 342,
+      "accuracy": 0.5166
     },
     {
       "label": "低置信 < 0.45",
-      "total": 24,
-      "correct": 13,
-      "accuracy": 0.5417
+      "total": 55,
+      "correct": 15,
+      "accuracy": 0.2727
     }
   ],
   "methods": [
     {
       "name": "字符计数 + 余弦",
       "strategy": "char_count",
-      "top1": 0.7905,
-      "top3": 0.9416,
-      "mrr": 0.8572
+      "top1": 0.6266,
+      "top3": 0.837,
+      "mrr": 0.7217
     },
     {
       "name": "字符 + IDF（当前）",
       "strategy": "char_idf",
-      "top1": 0.8117,
-      "top3": 0.9469,
-      "mrr": 0.8714
+      "top1": 0.646,
+      "top3": 0.853,
+      "mrr": 0.7417
     },
     {
       "name": "字符 + 双字 IDF",
       "strategy": "char_bigram_idf",
-      "top1": 0.8143,
-      "top3": 0.9496,
-      "mrr": 0.8731
+      "top1": 0.652,
+      "top3": 0.8564,
+      "mrr": 0.7464
     },
     {
       "name": "字符 + BM25",
       "strategy": "bm25",
-      "top1": 0.8117,
-      "top3": 0.9469,
-      "mrr": 0.8736
+      "top1": 0.6587,
+      "top3": 0.8584,
+      "mrr": 0.7497
     }
   ],
   "method_note": "同一份数据、同一套留一法口径；所有方案共享停用词过滤（如何/怎么/哪里/操作/申请等），排除当前查询本身，并按 FAQ 去重后取 Top-3。",
   "ml_curves": {
     "splits": {
-      "train": 187,
-      "val": 95,
-      "test": 95,
-      "faq_total": 95,
-      "test_faq_coverage": 95
+      "train": 747,
+      "val": 375,
+      "test": 375,
+      "faq_total": 375,
+      "test_faq_coverage": 375
     },
     "faq_c": [
       {
         "C": 0.25,
-        "val_top1": 0.0105,
-        "val_top3": 0.6947
+        "val_top1": 0.0027,
+        "val_top3": 0.688
       },
       {
         "C": 0.5,
-        "val_top1": 0.2737,
-        "val_top3": 0.6842
+        "val_top1": 0.2213,
+        "val_top3": 0.688
       },
       {
         "C": 1.0,
-        "val_top1": 0.5579,
-        "val_top3": 0.7684
+        "val_top1": 0.4853,
+        "val_top3": 0.72
       },
       {
         "C": 2.0,
-        "val_top1": 0.5895,
-        "val_top3": 0.7684
+        "val_top1": 0.504,
+        "val_top3": 0.752
       },
       {
         "C": 4.0,
-        "val_top1": 0.5789,
-        "val_top3": 0.7789
+        "val_top1": 0.5093,
+        "val_top3": 0.7413
       },
       {
         "C": 8.0,
-        "val_top1": 0.5789,
-        "val_top3": 0.7684
+        "val_top1": 0.496,
+        "val_top3": 0.7387
       },
       {
         "C": 16.0,
-        "val_top1": 0.5789,
-        "val_top3": 0.7684
+        "val_top1": 0.512,
+        "val_top3": 0.7333
       }
     ],
     "learning": [
       {
         "size": 20,
         "train_top1": 1.0,
-        "val_top1": 0.1158,
-        "val_top3": 0.1474
+        "val_top1": 0.0427,
+        "val_top3": 0.0533
       },
       {
         "size": 40,
         "train_top1": 1.0,
-        "val_top1": 0.1579,
-        "val_top3": 0.2421
+        "val_top1": 0.072,
+        "val_top3": 0.0907
       },
       {
         "size": 60,
         "train_top1": 1.0,
-        "val_top1": 0.1579,
-        "val_top3": 0.3158
+        "val_top1": 0.096,
+        "val_top3": 0.1307
       },
       {
         "size": 90,
         "train_top1": 1.0,
-        "val_top1": 0.2737,
-        "val_top3": 0.3789
+        "val_top1": 0.1013,
+        "val_top3": 0.176
       },
       {
         "size": 120,
         "train_top1": 1.0,
-        "val_top1": 0.3684,
-        "val_top3": 0.4632
+        "val_top1": 0.1173,
+        "val_top3": 0.1867
       },
       {
         "size": 150,
-        "train_top1": 0.9867,
-        "val_top1": 0.4211,
-        "val_top3": 0.5895
+        "train_top1": 0.9933,
+        "val_top1": 0.1547,
+        "val_top3": 0.224
       },
       {
-        "size": 187,
-        "train_top1": 0.9947,
-        "val_top1": 0.5895,
-        "val_top3": 0.7684
+        "size": 747,
+        "train_top1": 0.9933,
+        "val_top1": 0.5093,
+        "val_top3": 0.7413
       }
     ],
     "alpha": [
       {
         "alpha": 0.0,
-        "base_top1": 0.7474,
-        "new_top1": 0.6316,
-        "base_top3": 0.9368,
-        "new_top3": 0.9053
+        "base_top1": 0.5547,
+        "new_top1": 0.568,
+        "base_top3": 0.792,
+        "new_top3": 0.8267
       },
       {
         "alpha": 0.1,
-        "base_top1": 0.7474,
-        "new_top1": 0.6526,
-        "base_top3": 0.9368,
-        "new_top3": 0.9474
+        "base_top1": 0.5547,
+        "new_top1": 0.5707,
+        "base_top3": 0.792,
+        "new_top3": 0.8373
       },
       {
         "alpha": 0.2,
-        "base_top1": 0.7474,
-        "new_top1": 0.7053,
-        "base_top3": 0.9368,
-        "new_top3": 0.9368
+        "base_top1": 0.5547,
+        "new_top1": 0.5733,
+        "base_top3": 0.792,
+        "new_top3": 0.8293
       },
       {
         "alpha": 0.3,
-        "base_top1": 0.7474,
-        "new_top1": 0.6947,
-        "base_top3": 0.9368,
-        "new_top3": 0.9579
+        "base_top1": 0.5547,
+        "new_top1": 0.576,
+        "base_top3": 0.792,
+        "new_top3": 0.8293
       },
       {
         "alpha": 0.4,
-        "base_top1": 0.7474,
-        "new_top1": 0.7263,
-        "base_top3": 0.9368,
-        "new_top3": 0.9579
+        "base_top1": 0.5547,
+        "new_top1": 0.5787,
+        "base_top3": 0.792,
+        "new_top3": 0.8267
       },
       {
         "alpha": 0.5,
-        "base_top1": 0.7474,
-        "new_top1": 0.7474,
-        "base_top3": 0.9368,
-        "new_top3": 0.9579
+        "base_top1": 0.5547,
+        "new_top1": 0.5867,
+        "base_top3": 0.792,
+        "new_top3": 0.8213
       },
       {
         "alpha": 0.6,
-        "base_top1": 0.7474,
-        "new_top1": 0.7579,
-        "base_top3": 0.9368,
-        "new_top3": 0.9579
+        "base_top1": 0.5547,
+        "new_top1": 0.584,
+        "base_top3": 0.792,
+        "new_top3": 0.8213
       },
       {
         "alpha": 0.7,
-        "base_top1": 0.7474,
-        "new_top1": 0.7474,
-        "base_top3": 0.9368,
-        "new_top3": 0.9368
+        "base_top1": 0.5547,
+        "new_top1": 0.5733,
+        "base_top3": 0.792,
+        "new_top3": 0.8187
       },
       {
         "alpha": 0.8,
-        "base_top1": 0.7474,
-        "new_top1": 0.7368,
-        "base_top3": 0.9368,
-        "new_top3": 0.9368
+        "base_top1": 0.5547,
+        "new_top1": 0.5707,
+        "base_top3": 0.792,
+        "new_top3": 0.808
       },
       {
         "alpha": 0.9,
-        "base_top1": 0.7474,
-        "new_top1": 0.7368,
-        "base_top3": 0.9368,
-        "new_top3": 0.9368
+        "base_top1": 0.5547,
+        "new_top1": 0.5627,
+        "base_top3": 0.792,
+        "new_top3": 0.8027
       },
       {
         "alpha": 1.0,
-        "base_top1": 0.7474,
-        "new_top1": 0.7474,
-        "base_top3": 0.9368,
-        "new_top3": 0.9368
+        "base_top1": 0.5547,
+        "new_top1": 0.5547,
+        "base_top3": 0.792,
+        "new_top3": 0.792
       }
     ],
-    "faq_top1": 0.6105,
-    "faq_top3": 0.7474,
-    "topic_acc": 0.8211,
-    "alpha_best": 0.6
+    "faq_top1": 0.4933,
+    "faq_top3": 0.7093,
+    "topic_acc": 0.888,
+    "alpha_best": 0.5
   }
 }
