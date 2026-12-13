@@ -43,7 +43,7 @@
 
 ## 三、答辩材料
 
-- `FAQ-defense-final-submission.pptx`：11页正式答辩PPT（新增“本地模型训练平台”页）
+- `FAQ-defense-final-submission.pptx`：12页最终演讲PPT（目录 + 致谢 + 小组成员页）
 - `docs/ppt-outline.md`：PPT 提纲
 - `docs/ppt-full-script.md`：正式答辩 PPT 讲稿版
 - `docs/ppt-short-slides.md`：精简上屏版
