@@ -1,5 +1,8 @@
 # FAQ答辩PPT生成与交付说明
 
+> 历史文档：对应早期 10 页规划/旧版 PPT，已被 12 页最终演讲版取代（根目录 `FAQ-defense-final-submission.pptx`）。
+
+
 ## 生成结果
 
 正式答辩PPT已生成到项目根目录：
