@@ -27,6 +27,7 @@
 > 在线演示依赖本地服务与临时隧道，若链接失效，可在项目目录运行 `py -3 web_demo.py`，然后访问 `http://127.0.0.1:7860/`。
 
 - 演示视频（58 秒，3.0 MB）：[demo/FAQ-demo-58s.mp4](demo/FAQ-demo-58s.mp4)
+- 最终演讲 PPT（12 页）：[FAQ-defense-final-submission.pptx](FAQ-defense-final-submission.pptx)
 
 ## 同类项目调研
 
