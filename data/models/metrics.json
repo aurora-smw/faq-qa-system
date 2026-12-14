@@ -388,5 +388,10 @@
     ]
   },
   "model_file": "data/models/faq_clf.joblib",
-  "model_size_kb": 9132.5
+  "model_size_kb": 9132.5,
+  "split_ratio": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  }
 }
