@@ -1716,20 +1716,16 @@
       const data = await postJson("/api/train/predict", { question: question });
       if (!box) return;
       const top = (data.top3 || [])[0] || {};
-      const bars = (data.top3 || []).map((row) => (
-        '<div class="bar-row"><div><span>FAQ ' + escapeHtml(row.faq) + " · " + escapeHtml(row.question) + "</span>" +
-        '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(2, Math.round((row.prob || 0) * 100)) + '%"></div></div></div>' +
-        "<em>" + (Number(row.prob || 0) * 100).toFixed(1) + "%</em></div>"
-      )).join("");
       const answer = data.answer || (top.answer || "");
       const matchedQuestion = data.matched_question || top.question || "";
       const matchedFaq = data.matched_faq || top.faq || "-";
+      const confidence = Number(data.confidence || 0);
+      const lowNote = confidence < 0.45 ? '<p class="card-note">模型置信度较低，答案仅供参考，建议换个更完整的问法。</p>' : "";
       box.innerHTML =
-        '<div class="predict-answer"><small>预测答案 · 匹配到 FAQ ' + escapeHtml(matchedFaq) + "：" + escapeHtml(matchedQuestion) + "</small>" +
+        '<div class="predict-answer"><small>预测答案</small>' +
         '<p>' + escapeHtml(answer || "（该问题暂无答案）") + "</p></div>" +
-        '<div class="result-grid"><div class="result-item"><small>预测类别（主题）</small><strong>' + escapeHtml(data.topic || "-") + "</strong></div>" +
-        '<div class="result-item"><small>Top-1 置信度</small><strong>' + (Number(data.confidence || 0) * 100).toFixed(1) + "%</strong></div></div>" +
-        '<div class="bar-list">' + bars + "</div>";
+        lowNote +
+        '<p class="card-note">匹配标准问题：' + escapeHtml(matchedQuestion || "-") + "（FAQ " + escapeHtml(matchedFaq) + "） · 主题：" + escapeHtml(data.topic || "-") + " · 置信度 " + (confidence * 100).toFixed(1) + "%</p>";
     } catch (error) {
       if (box) box.innerHTML = '<p class="card-note">预测失败：' + escapeHtml(error.message) + "</p>";
     }

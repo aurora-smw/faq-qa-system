@@ -1,4 +1,4 @@
-﻿const FAQ_PWA_CACHE = "faq-pwa-v8";
+﻿const FAQ_PWA_CACHE = "faq-pwa-v9";
 const FAQ_PWA_ASSETS = [
   "/",
   "/manifest.webmanifest",
