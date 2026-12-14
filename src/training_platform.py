@@ -627,11 +627,13 @@ class TrainingPlatform:
         proba = faq_clf.predict_proba(matrix)[0]
         classes = [int(value) for value in faq_clf.classes_]
         order = np.argsort(-proba)[:3]
+        predicted_topic = TOPIC_TITLES.get(str(topic_clf.predict(matrix)[0]), str(topic_clf.predict(matrix)[0]))
         top3 = [
             {
                 "faq": classes[int(index)],
                 "question": self._faq_question(classes[int(index)]),
-                "topic": TOPIC_TITLES.get(str(topic_clf.predict(matrix)[0]), str(topic_clf.predict(matrix)[0])),
+                "answer": self._faq_answer(classes[int(index)]),
+                "topic": predicted_topic,
                 "prob": round(float(proba[int(index)]), 4),
             }
             for index in order
@@ -642,6 +644,9 @@ class TrainingPlatform:
         return {
             "ok": True,
             "question": text,
+            "answer": top3[0]["answer"] if top3 else "",
+            "matched_faq": top3[0]["faq"] if top3 else None,
+            "matched_question": top3[0]["question"] if top3 else "",
             "top3": top3,
             "topic": TOPIC_TITLES.get(str(topic_classes[int(topic_order[0])]), str(topic_classes[int(topic_order[0])])),
             "topic_top3": [
@@ -651,15 +656,22 @@ class TrainingPlatform:
             "confidence": top3[0]["prob"] if top3 else 0.0,
         }
 
-    def _faq_question(self, faq: int) -> str:
+    def _faq_row(self, faq: int):
         from src.data_utils import load_faq
 
         df = load_faq(trainer.DATA_PATH)
         try:
-            row = df[df["faq"] == faq].iloc[0]
-            return str(row["question"])
+            return df[df["faq"] == faq].iloc[0]
         except Exception:
-            return f"FAQ {faq}"
+            return None
+
+    def _faq_question(self, faq: int) -> str:
+        row = self._faq_row(faq)
+        return str(row["question"]) if row is not None else f"FAQ {faq}"
+
+    def _faq_answer(self, faq: int) -> str:
+        row = self._faq_row(faq)
+        return str(row["answer"]) if row is not None else ""
 
 
 PLATFORM = TrainingPlatform()

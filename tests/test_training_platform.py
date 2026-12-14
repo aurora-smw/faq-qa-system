@@ -83,6 +83,19 @@ class TrainingPredictTest(unittest.TestCase):
         self.assertGreaterEqual(result["confidence"], 0.0)
         self.assertLessEqual(result["confidence"], 1.0)
 
+    def test_predict_returns_answer_for_matched_faq(self):
+        from src.data_utils import load_faq
+        from src.training_platform import trainer
+
+        result = PLATFORM.predict("图书馆借的书可以续借吗？")
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["answer"])
+        self.assertEqual(result["answer"], result["top3"][0]["answer"])
+        self.assertTrue(all(row["answer"] for row in result["top3"]))
+        df = load_faq(trainer.DATA_PATH)
+        expected = str(df[df["faq"] == result["matched_faq"]].iloc[0]["answer"])
+        self.assertEqual(result["answer"], expected)
+
     def test_predict_empty_question_is_rejected(self):
         result = PLATFORM.predict("")
         self.assertFalse(result["ok"])

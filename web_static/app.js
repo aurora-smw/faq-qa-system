@@ -1721,7 +1721,12 @@
         '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(2, Math.round((row.prob || 0) * 100)) + '%"></div></div></div>' +
         "<em>" + (Number(row.prob || 0) * 100).toFixed(1) + "%</em></div>"
       )).join("");
+      const answer = data.answer || (top.answer || "");
+      const matchedQuestion = data.matched_question || top.question || "";
+      const matchedFaq = data.matched_faq || top.faq || "-";
       box.innerHTML =
+        '<div class="predict-answer"><small>预测答案 · 匹配到 FAQ ' + escapeHtml(matchedFaq) + "：" + escapeHtml(matchedQuestion) + "</small>" +
+        '<p>' + escapeHtml(answer || "（该问题暂无答案）") + "</p></div>" +
         '<div class="result-grid"><div class="result-item"><small>预测类别（主题）</small><strong>' + escapeHtml(data.topic || "-") + "</strong></div>" +
         '<div class="result-item"><small>Top-1 置信度</small><strong>' + (Number(data.confidence || 0) * 100).toFixed(1) + "%</strong></div></div>" +
         '<div class="bar-list">' + bars + "</div>";

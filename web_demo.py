@@ -1119,7 +1119,7 @@ def render_page() -> str:
               </article>
               <article class="card card-wide">
                 <h2 class="card-title">预测结果</h2>
-                <div id="predictResult" class="train-result"><p class="card-note">输入问题后展示预测类别与 Top-3 候选。</p></div>
+                <div id="predictResult" class="train-result"><p class="card-note">输入问题后展示预测答案、类别与 Top-3 候选。</p></div>
               </article>
             </div>
           </section>
